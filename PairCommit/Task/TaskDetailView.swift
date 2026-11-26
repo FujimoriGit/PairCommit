@@ -18,7 +18,7 @@ struct TaskDetailView: View {
     @State private var editingProgress: Double?
 
     var body: some View {
-        Screen(role: store.role) {
+        Screen(role: store.role, jumpsToLatest: true) {
             if let task {
                 overview(of: task)
                 NoteTimeline(
