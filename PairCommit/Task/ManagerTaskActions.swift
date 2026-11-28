@@ -39,6 +39,7 @@ private extension ManagerTaskActions {
     enum TaskReview: Hashable, Identifiable {
         case approval
         case sendingBack
+        case cancellation
 
         var id: Self { self }
 
@@ -46,6 +47,7 @@ private extension ManagerTaskActions {
             switch self {
             case .approval: .taskApproval
             case .sendingBack: .taskSendingBack
+            case .cancellation: .taskCancellation
             }
         }
     }
@@ -112,7 +114,10 @@ private extension ManagerTaskActions {
 
     var cancellation: some View {
         Button(.managerTaskCancelTask, role: .destructive) {
-            isConfirmingCancel = true
+            switch task.status {
+            case .proposed, .reported: review = .cancellation
+            case .todo, .approved, .cancelled: isConfirmingCancel = true
+            }
         }
         .buttonStyle(.soft(feedback: .lightImpact))
     }
@@ -126,6 +131,10 @@ private extension ManagerTaskActions {
         case .sendingBack:
             await failureMessage { state, role throws(TaskReturnError) in
                 try state.returningTask(task.id, feedback: feedback, by: role)
+            }
+        case .cancellation:
+            await failureMessage { state, role throws(TaskCancellationError) in
+                try state.cancellingTask(task.id, feedback: feedback, by: role)
             }
         }
     }

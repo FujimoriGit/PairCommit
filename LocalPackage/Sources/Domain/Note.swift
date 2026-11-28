@@ -19,6 +19,7 @@ public struct Note: Identifiable, Sendable, Equatable {
     public enum Judgment: String, Sendable, Codable {
         case approved
         case returned
+        case cancelled
     }
 
     /// 見届ける人が、いま効いている判断に添えた言葉。
@@ -72,7 +73,10 @@ extension Note: Codable {
         let kind: Kind = switch try container.decode(KindName.self, forKey: .kind) {
         case .report: .report
         case .reminder: .reminder
-        case .feedback: .feedback(try container.decodeIfPresent(Judgment.self, forKey: .judgment))
+        case .feedback:
+            try container.decodeIfPresent(Bool.self, forKey: .cancels) == true
+                ? .feedback(.cancelled)
+                : .feedback(try container.decodeIfPresent(Judgment.self, forKey: .judgment))
         }
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
@@ -96,7 +100,11 @@ extension Note: Codable {
             try container.encode(KindName.reminder, forKey: .kind)
         case .feedback(let judgment):
             try container.encode(KindName.feedback, forKey: .kind)
-            try container.encodeIfPresent(judgment, forKey: .judgment)
+            // 前の版のアプリは、知らない判断の値を読むと取り直しがまるごと失敗する。取り消しは別の項目に置き、前の版では判断の分からないフィードバックとして読ませる。
+            switch judgment {
+            case .cancelled: try container.encode(true, forKey: .cancels)
+            case .approved, .returned, nil: try container.encodeIfPresent(judgment, forKey: .judgment)
+            }
         }
         try container.encode(author, forKey: .author)
         try container.encode(number, forKey: .number)
@@ -113,6 +121,7 @@ private extension Note {
         case subject
         case kind
         case judgment
+        case cancels
         case author
         case number
         case body

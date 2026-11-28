@@ -38,7 +38,7 @@ extension PartnershipState {
                 .adoptingTask(taskID, by: .manager)
                 .reportingTask(taskID, by: .player)
                 .approvingTask(taskID, by: .manager)
-        case .cancelled: try proposed.cancellingTask(taskID, by: .manager)
+        case .cancelled: try proposed.cancellingTask(taskID, feedback: "今回は見送る", by: .manager)
         }
         return (state, taskID)
     }

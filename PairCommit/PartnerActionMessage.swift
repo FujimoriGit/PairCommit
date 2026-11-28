@@ -32,7 +32,10 @@ extension PartnerAction {
             body(of: feedback, in: state).map {
                 String(localized: .partnerActionTaskReturnedWithFeedback(partner, title(of: id, in: state), $0))
             } ?? String(localized: .partnerActionTaskReturned(partner, title(of: id, in: state)))
-        case .taskCancelled(let id): String(localized: .partnerActionTaskCancelled(partner, title(of: id, in: state)))
+        case .taskCancelled(let id, let feedback):
+            body(of: feedback, in: state).map {
+                String(localized: .partnerActionTaskCancelledWithFeedback(partner, title(of: id, in: state), $0))
+            } ?? String(localized: .partnerActionTaskCancelled(partner, title(of: id, in: state)))
         case .reactionChanged(let id, let reaction):
             String(localized: .partnerActionReactionChanged(partner, title(of: id, in: state), reaction.emoji))
         case .progressChanged(let id, let percent):

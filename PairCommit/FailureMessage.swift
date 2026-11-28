@@ -165,6 +165,7 @@ extension TaskCancellationError: PresentableError {
         case .notManager: .onlyManager
         case .taskNotFound: String(localized: .errorTaskNotFound)
         case .alreadyClosed: String(localized: .errorInvalidTaskTransition)
+        case .blankFeedback: String(localized: .errorBlankText)
         }
     }
 }

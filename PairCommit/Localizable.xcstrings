@@ -936,6 +936,23 @@
         }
       }
     },
+    "feedback.cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason for cancelling"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り消しの理由"
+          }
+        }
+      }
+    },
     "feedback.returned" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2381,6 +2398,23 @@
         }
       }
     },
+    "partnerAction.taskCancelledWithFeedback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ cancelled the task “%2$@”: %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がタスク「%@」を取り消しました：%@"
+          }
+        }
+      }
+    },
     "partnerAction.taskProposed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3550,6 +3584,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完了を承認する"
+          }
+        }
+      }
+    },
+    "taskReview.cancelPlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why are you cancelling it?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り消す理由"
+          }
+        }
+      }
+    },
+    "taskReview.cancelTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel the task"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タスクを取り消す"
           }
         }
       }

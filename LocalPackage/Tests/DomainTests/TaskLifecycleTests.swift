@@ -150,7 +150,7 @@ struct TaskLifecycleTests {
     ])
     func cancelledTaskReturnsToItsStatusBeforeCancellation(_ before: TaskItem.Status) throws {
         let (progressed, taskID) = try PartnershipState().activeVisionWithTask(in: before)
-        let cancelled = try progressed.cancellingTask(taskID, by: .manager)
+        let cancelled = try progressed.cancellingTask(taskID, feedback: "今回は見送る", by: .manager)
 
         let state = try cancelled.restoringTask(taskID, by: .manager)
 
@@ -210,6 +210,17 @@ struct TaskLifecycleTests {
 
         #expect(throws: TaskRestorationError.notRestorable) {
             try state.restoringTask(taskID, by: .manager)
+        }
+    }
+
+    @Test("見届ける人が採用待ちか承認待ちのタスクを理由を書かずに取り消そうとすると、エラーになる", arguments: [
+        TaskItem.Status.proposed, .reported
+    ])
+    func taskThePlayerHandedInCannotBeCancelledWithoutAReason(_ status: TaskItem.Status) throws {
+        let (state, taskID) = try PartnershipState().activeVisionWithTask(in: status)
+
+        #expect(throws: TaskCancellationError.blankFeedback) {
+            try state.cancellingTask(taskID, feedback: " ", by: .manager)
         }
     }
 

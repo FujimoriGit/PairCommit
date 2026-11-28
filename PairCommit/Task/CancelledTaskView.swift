@@ -20,6 +20,9 @@ struct CancelledTaskView: View {
             }
             ForEach(tasks) { task in
                 TaskSummaryRow(task: task) {
+                    if let feedback = store.state.feedback(on: .task(task.id)) {
+                        FeedbackBox(feedback: feedback)
+                    }
                     restoration(of: task)
                 }
             }
@@ -82,6 +85,30 @@ private extension CancelledTaskView {
                 visions: [vision],
                 tasks: [
                     .preview(visionID: vision.id, title: "週3でジムに行く", status: .cancelled)
+                ]
+            ),
+            vision: vision
+        )
+    }
+}
+
+#Preview("挑む人の取り消しの理由つきのタスク") {
+    let vision = Vision.preview(status: .active)
+    let task = TaskItem.preview(visionID: vision.id, title: "毎朝体重を記録する", status: .cancelled, cancelledFrom: .proposed)
+    NavigationStack {
+        CancelledTaskView(
+            store: .preview(
+                role: .player,
+                visions: [vision],
+                tasks: [task],
+                notes: [
+                    .preview(
+                        on: .task(task.id),
+                        kind: .feedback(.cancelled),
+                        author: .manager,
+                        number: 1,
+                        body: "体重より、ジムに行った回数を記録しよう"
+                    )
                 ]
             ),
             vision: vision

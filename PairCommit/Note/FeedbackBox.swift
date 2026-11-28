@@ -34,6 +34,7 @@ private extension Note.Judgment {
         switch self {
         case .approved: String(localized: .feedbackApproved)
         case .returned: String(localized: .feedbackReturned)
+        case .cancelled: String(localized: .feedbackCancelled)
         }
     }
 
@@ -41,6 +42,7 @@ private extension Note.Judgment {
         switch self {
         case .approved: .green
         case .returned: .orange
+        case .cancelled: .secondary
         }
     }
 }
