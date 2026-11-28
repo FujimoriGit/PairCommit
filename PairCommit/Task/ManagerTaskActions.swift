@@ -114,9 +114,10 @@ private extension ManagerTaskActions {
 
     var cancellation: some View {
         Button(.managerTaskCancelTask, role: .destructive) {
-            switch task.status {
-            case .proposed, .reported: review = .cancellation
-            case .todo, .approved, .cancelled: isConfirmingCancel = true
+            if task.status.requiresCancellationReason {
+                review = .cancellation
+            } else {
+                isConfirmingCancel = true
             }
         }
         .buttonStyle(.soft(feedback: .lightImpact))

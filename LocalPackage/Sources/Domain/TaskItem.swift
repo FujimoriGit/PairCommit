@@ -23,6 +23,14 @@ public struct TaskItem: Identifiable, Sendable, Codable, Equatable {
             }
         }
 
+        /// 見届ける人が取り消すときに、理由が要るか。挑む人が出したもの（採用待ち・承認待ち）を退けるときだけ要る。
+        public var requiresCancellationReason: Bool {
+            switch self {
+            case .proposed, .reported:          return true
+            case .todo, .approved, .cancelled:  return false
+            }
+        }
+
         /// 次に手を動かす役割。済んだタスクでは nil。
         public var turn: Role? {
             switch self {

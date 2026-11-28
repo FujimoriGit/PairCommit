@@ -32,6 +32,19 @@ struct FeedbackTests {
         #expect(feedback.judgment == .cancelled && feedback.body == "今のビジョンとは関係が薄い")
     }
 
+    @Test("理由を書いて取り消したタスクを戻して採用したあと、見届ける人が理由を書かずに取り消すと、タスクに取り消しの理由は付かない")
+    func earlierCancellationReasonDoesNotCarryOverToALaterCancellation() throws {
+        let (proposed, taskID) = try PartnershipState().activeVisionWithTask(in: .proposed)
+        let todo = try proposed
+            .cancellingTask(taskID, feedback: "今のビジョンとは関係が薄い", by: .manager, now: Date(timeIntervalSince1970: 1))
+            .restoringTask(taskID, by: .manager, now: Date(timeIntervalSince1970: 2))
+            .adoptingTask(taskID, by: .manager, now: Date(timeIntervalSince1970: 3))
+
+        let cancelled = try todo.cancellingTask(taskID, by: .manager, now: Date(timeIntervalSince1970: 4))
+
+        #expect(cancelled.feedback(on: .task(taskID)) == nil)
+    }
+
     @Test("挑む人が完了を報告し直しても、見届ける人が次に判断するまで差し戻しの理由は残る")
     func returnReasonRemainsUntilTheNextJudgment() throws {
         let (todo, taskID) = try PartnershipState().activeVisionWithTask()
