@@ -30,18 +30,19 @@ struct Screen<Content: View>: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 36)
+            .padding(.bottom, Self.bottomPadding)
         }
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
         .scrollIndicators(jumpsToLatest ? .automatic : .hidden)
-        .onScrollGeometryChange(for: Bool.self, of: \.reachesEnd) { _, newValue in
+        .onScrollGeometryChange(for: Bool.self, of: { $0.reachesEnd(within: Self.bottomPadding) }) { _, newValue in
             isAtEnd = newValue
         }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .bottom) {
             ZStack {
                 if jumpsToLatest, !isAtEnd {
                     jumpButton
+                        .padding(.bottom, 12)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -55,28 +56,52 @@ struct Screen<Content: View>: View {
 // MARK: - Private
 
 private extension Screen {
+    nonisolated static var bottomPadding: CGFloat { 36 }
+
+    @ViewBuilder
     var jumpButton: some View {
-        Button {
+        let button = Button {
             withAnimation {
                 position.scrollTo(edge: .bottom)
             }
         } label: {
-            Image(systemName: "arrow.down")
-                .font(.body.weight(.bold))
-                .foregroundStyle(role.accent)
+            Label {
+                Text(.noteJumpToLatest)
+            } icon: {
+                Image(systemName: "arrow.down")
+            }
+            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+            .foregroundStyle(role.accent)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .accessibilityLabel(Text(.noteJumpToLatest))
-        .padding(.trailing, 20)
-        .padding(.bottom, 12)
+        if #available(iOS 26, *) {
+            button
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+        } else {
+            button
+                .buttonStyle(JumpButtonAppearance())
+        }
+    }
+}
+
+private struct JumpButtonAppearance: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.leading, 12)
+            .padding(.trailing, 16)
+            .frame(minHeight: 38)
+            .background(Color(.secondarySystemGroupedBackground), in: .capsule)
+            .overlay {
+                Capsule()
+                    .strokeBorder(.black.opacity(0.06), lineWidth: 0.5)
+            }
+            .shadow(color: .black.opacity(0.1), radius: 4, y: 3)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
 private extension ScrollGeometry {
-    // 末尾の余白に収まるずれは、末尾にいるものとみなす
-    var reachesEnd: Bool {
-        visibleRect.maxY >= contentSize.height + contentInsets.bottom - 36
+    func reachesEnd(within margin: CGFloat) -> Bool {
+        visibleRect.maxY >= contentSize.height + contentInsets.bottom - margin
     }
 }
