@@ -56,6 +56,7 @@ final class PairCommitDelegate: NSObject, UIApplicationDelegate {
             sharing: sharing,
             inviting: CloudInviting(shareTitle: PairCommitApp.shareTitle),
             nudges: notifications,
+            glances: SavedGlance(),
             announcement: announcement,
             failures: failures,
             nudgeMessage: { $0.message(in: $1) },
@@ -89,7 +90,11 @@ final class PairCommitDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
-        let reception = PartnerChangeReception(nudges: notifications, nudgeMessage: { $0.message(in: $1) })
+        let reception = PartnerChangeReception(
+            nudges: notifications,
+            glances: SavedGlance(),
+            nudgeMessage: { $0.message(in: $1) }
+        )
         do throws(SyncFailure) {
             let received = try await reception.receive(in: session, isActive: application.applicationState == .active)
             return received ? .newData : .noData

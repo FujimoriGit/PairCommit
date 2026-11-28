@@ -30,6 +30,20 @@ struct PartnerChangeReceptionTests {
         #expect(notifications.notices == [PartnerActionNotice(action: .taskReported(taskID), message: "操作")])
     }
 
+    @Test("アプリを開いていないときに挑む人が完了を報告すると、見届ける人のウィジェットの承認待ちが1件になる")
+    func reportReachesTheManagersWidgetInTheBackground() async throws {
+        let (before, taskID) = try Self.pairedWithTask()
+        let synchronizer = InMemorySynchronizer(initialState: before)
+        let session = PartnershipSession.make(saved: StubShare(isOwner: true, synchronizer: synchronizer))
+        await session.connect()
+        try await synchronizer.save(try before.reportingTask(taskID, by: .player), replacing: before)
+        let glances = KeptGlance(nil)
+
+        _ = try await Self.reception(glances: glances).receive(in: session, isActive: false)
+
+        #expect(glances.current == .awaitingApproval(1, partner: nil))
+    }
+
     @Test("アプリが終了したあとに起こされても、相手の操作が知らされる")
     func actionIsToldAfterTheAppWasTerminated() async throws {
         let (before, taskID) = try Self.pairedWithTask()
@@ -115,8 +129,8 @@ private extension PartnerChangeReceptionTests {
             .creatingTask(title: "t", by: .manager)
     }
 
-    static func reception() -> PartnerChangeReception {
-        .init(nudges: SilentNudges(), nudgeMessage: { _, _ in "催促" })
+    static func reception(glances: any GlanceKeeping = KeptGlance(nil)) -> PartnerChangeReception {
+        .init(nudges: SilentNudges(), glances: glances, nudgeMessage: { _, _ in "催促" })
     }
 }
 

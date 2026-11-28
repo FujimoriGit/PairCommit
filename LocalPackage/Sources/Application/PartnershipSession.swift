@@ -42,6 +42,7 @@ public final class PartnershipSession {
 
     private let sharing: any PartnershipSharing
     private let nudges: any NudgeNotifying
+    private let glances: any GlanceKeeping
     private let announcement: PartnerActionAnnouncement
     private let failures: any FailureRecording
     private let nudgeMessage: @Sendable (Nudge, PartnershipState) -> String
@@ -51,6 +52,7 @@ public final class PartnershipSession {
         sharing: any PartnershipSharing,
         inviting: any PartnershipInviting,
         nudges: any NudgeNotifying,
+        glances: any GlanceKeeping,
         announcement: PartnerActionAnnouncement,
         failures: any FailureRecording,
         nudgeMessage: @escaping @Sendable (Nudge, PartnershipState) -> String,
@@ -58,6 +60,7 @@ public final class PartnershipSession {
     ) {
         self.sharing = sharing
         self.nudges = nudges
+        self.glances = glances
         self.announcement = announcement
         self.failures = failures
         self.nudgeMessage = nudgeMessage
@@ -188,7 +191,7 @@ public final class PartnershipSession {
         await returnToRolePicker(with: nil)
     }
 
-    /// ペアの状態が変わったら呼ぶ。ペアが終わっていれば役割の選択に戻り、続いていれば催促の通知を揃える。
+    /// ペアの状態が変わったら呼ぶ。ペアが終わっていれば役割の選択に戻り、続いていれば催促の通知と、相手が待っていることの表示を揃える。
     public func followStateChange() async {
         guard case .paired(_, let store) = connection else { return }
         let state = store.state
@@ -196,6 +199,7 @@ public final class PartnershipSession {
             await returnToRolePicker(with: .partnershipEnded)
             return
         }
+        glances.keep(state.glance(for: store.role))
         let message = nudgeMessage
         await nudges.post(for: store.role, in: state) { message($0, state) }
     }
@@ -294,6 +298,7 @@ private extension PartnershipSession {
             failures.record(interruption, during: "returnToRolePicker")
         }
         await nudges.withdrawAll()
+        glances.keep(nil)
         await announcement.clear()
         sharing.clearSavedShare()
         remote.reset()

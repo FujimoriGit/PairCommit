@@ -94,6 +94,37 @@ struct PartnershipSessionTests {
         #expect(session.stage == .choosingRole(.partnershipEnded))
     }
 
+    @Test("挑む人がビジョンを提出すると、見届ける人のウィジェットの承認待ちが1件になる")
+    func proposedVisionReachesTheManagersWidget() async throws {
+        let drafted = try PartnershipState()
+            .establishingPairing(ownerRole: .manager)
+            .draftingVision(.init(statement: "s", doneCriteria: "c", deadline: nil, why: nil), by: .player)
+        let proposed = try drafted.state.proposingVision(drafted.visionID, by: .player)
+        let synchronizer = InMemorySynchronizer(initialState: proposed)
+        let glances = KeptGlance(nil)
+        let session = PartnershipSession.make(saved: StubShare(isOwner: true, synchronizer: synchronizer), glances: glances)
+        await session.connect()
+
+        await session.followStateChange()
+
+        #expect(glances.current == .awaitingApproval(1, partner: nil))
+    }
+
+    @Test("相手がペアを終えたら、ウィジェットに出すものが無くなる")
+    func partnerEndingThePairClearsTheWidget() async throws {
+        let paired = try PartnershipState().establishingPairing(ownerRole: .manager)
+        let synchronizer = InMemorySynchronizer(initialState: paired)
+        let glances = KeptGlance(.awaitingApproval(0, partner: nil))
+        let session = PartnershipSession.make(saved: StubShare(isOwner: true, synchronizer: synchronizer), glances: glances)
+        await session.connect()
+        try await synchronizer.save(.init(), replacing: paired)
+        try await session.store?.refresh()
+
+        await session.followStateChange()
+
+        #expect(glances.current == nil)
+    }
+
     @Test("ペアリングをやり直すと、役割の選択に戻る")
     func redoingThePairingReturnsToTheRolePicker() async throws {
         let session = try PartnershipSession.make(saved: Self.share())

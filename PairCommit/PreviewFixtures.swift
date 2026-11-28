@@ -193,6 +193,7 @@ extension PartnershipSession {
             sharing: PreviewSharing(),
             inviting: PreviewInviting(),
             nudges: PreviewNudgeNotifications(),
+            glances: PreviewGlances(),
             announcement: .preview,
             failures: PreviewFailures(),
             nudgeMessage: { $0.message(in: $1) },
@@ -223,6 +224,10 @@ struct PreviewNudgeNotifications: NudgeNotifying {
     func replace(with notices: [NudgeNotice], now: Date) async {}
 
     func withdrawAll() async {}
+}
+
+struct PreviewGlances: GlanceKeeping {
+    func keep(_ glance: Glance?) {}
 }
 
 struct PreviewPartnerActionNotifications: PartnerActionNotifying {
