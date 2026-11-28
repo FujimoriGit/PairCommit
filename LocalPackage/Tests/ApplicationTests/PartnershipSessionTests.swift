@@ -94,8 +94,8 @@ struct PartnershipSessionTests {
         #expect(session.stage == .choosingRole(.partnershipEnded))
     }
 
-    @Test("挑む人がビジョンを提出すると、見届ける人のウィジェットの承認待ちが1件になる")
-    func proposedVisionReachesTheManagersWidget() async throws {
+    @Test("ペアの状態が変わると、見届ける人のウィジェットの承認待ちの件数がその状態に揃う")
+    func managersWidgetCountMatchesTheChangedState() async throws {
         let drafted = try PartnershipState()
             .establishingPairing(ownerRole: .manager)
             .draftingVision(.init(statement: "s", doneCriteria: "c", deadline: nil, why: nil), by: .player)

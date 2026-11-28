@@ -30,8 +30,8 @@ struct GlanceTests {
         #expect(glance == .awaitingApproval(1, partner: nil))
     }
 
-    @Test("挑む人のウィジェットには、進行中のビジョンと未完了のタスクの数が出る")
-    func playerSeesTheActiveVisionAndOpenTasks() throws {
+    @Test("挑む人のウィジェットの未完了の件数には、承認待ちのタスクを数えない")
+    func playersOpenTaskCountLeavesOutTasksAwaitingApproval() throws {
         let (reported, _) = try Self.paired().activeVisionWithTask(in: .reported)
         let state = try reported.creatingTask(title: "走る", by: .manager).state
         let vision = try #require(state.activeVision)
