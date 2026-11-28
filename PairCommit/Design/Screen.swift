@@ -63,11 +63,11 @@ private extension Screen {
         } label: {
             Image(systemName: "arrow.down")
                 .font(.body.weight(.bold))
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(role.accent, in: .circle)
-                .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+                .foregroundStyle(role.accent)
         }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
         .accessibilityLabel(Text(.noteJumpToLatest))
         .padding(.trailing, 20)
         .padding(.bottom, 12)
