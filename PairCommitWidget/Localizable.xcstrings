@@ -18,6 +18,23 @@
         }
       }
     },
+    "widget.approvedOfCounted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld approved"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "承認済み %lld / %lld"
+          }
+        }
+      }
+    },
     "widget.awaitingApproval" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -77,6 +94,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "残り%lld日"
+          }
+        }
+      }
+    },
+    "widget.daysUnit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "days"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日"
           }
         }
       }
@@ -200,6 +234,23 @@
         }
       }
     },
+    "widget.openTasksLabel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未完了"
+          }
+        }
+      }
+    },
     "widget.overdue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -234,6 +285,23 @@
         }
       }
     },
+    "widget.partnersWeek" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@’s last 7 days"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@さんのこの7日"
+          }
+        }
+      }
+    },
     "widget.someoneIsWaiting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -247,6 +315,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相手が待っています"
+          }
+        }
+      }
+    },
+    "widget.someonesWeek" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your partner’s last 7 days"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相手のこの7日"
           }
         }
       }
@@ -281,6 +366,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アプリを開くと、ここに出ます。"
+          }
+        }
+      }
+    },
+    "widget.untilDeadline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until deadline"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "期限まで"
+          }
+        }
+      }
+    },
+    "widget.visionProgress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision progress"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビジョンの進み"
+          }
+        }
+      }
+    },
+    "widget.yourWeek" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your last 7 days"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたのこの7日"
           }
         }
       }

@@ -41,7 +41,7 @@ struct PartnerChangeReceptionTests {
 
         _ = try await Self.reception(glances: glances).receive(in: session, isActive: false)
 
-        #expect(glances.current == .awaitingApproval(1, partner: nil))
+        #expect(glances.current?.awaitingApproval == 1)
     }
 
     @Test("アプリが終了したあとに起こされても、相手の操作が知らされる")

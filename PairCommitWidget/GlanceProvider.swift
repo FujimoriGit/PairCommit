@@ -24,7 +24,10 @@ struct GlanceEntry: TimelineEntry {
 
 struct GlanceProvider: TimelineProvider {
     func placeholder(in context: Context) -> GlanceEntry {
-        .init(date: .now, content: .glance(.awaitingApproval(2, partner: nil)))
+        .init(
+            date: .now,
+            content: .glance(.init(role: .manager, partnerName: nil, awaitingApproval: 2, activeVision: nil, playerActivity: []))
+        )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
@@ -37,8 +40,8 @@ struct GlanceProvider: TimelineProvider {
         let content = readContent()
         let calendar = Calendar.current
         let midnights = (1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: now)) }
-        let overdue: Date? = if case .glance(.activeVision(let vision, _)) = content {
-            vision.deadline?.addingTimeInterval(1)
+        let overdue: Date? = if case .glance(let glance) = content {
+            glance.activeVision?.vision.deadline?.addingTimeInterval(1)
         } else {
             nil
         }

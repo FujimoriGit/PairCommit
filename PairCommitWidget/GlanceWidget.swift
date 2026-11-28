@@ -17,6 +17,6 @@ struct GlanceWidget: Widget {
         }
         .configurationDisplayName(Text(.widgetName))
         .description(Text(.widgetDescription))
-        .supportedFamilies([.systemSmall])
+        .supportedFamilies([.systemSmall, .systemLarge])
     }
 }

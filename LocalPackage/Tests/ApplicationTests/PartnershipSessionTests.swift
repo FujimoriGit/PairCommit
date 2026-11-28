@@ -107,14 +107,14 @@ struct PartnershipSessionTests {
 
         await session.followStateChange()
 
-        #expect(glances.current == .awaitingApproval(1, partner: nil))
+        #expect(glances.current?.awaitingApproval == 1)
     }
 
     @Test("相手がペアを終えたら、ウィジェットに出すものが無くなる")
     func partnerEndingThePairClearsTheWidget() async throws {
         let paired = try PartnershipState().establishingPairing(ownerRole: .manager)
         let synchronizer = InMemorySynchronizer(initialState: paired)
-        let glances = KeptGlance(.awaitingApproval(0, partner: nil))
+        let glances = KeptGlance(paired.glance(for: .manager))
         let session = PartnershipSession.make(saved: StubShare(isOwner: true, synchronizer: synchronizer), glances: glances)
         await session.connect()
         try await synchronizer.save(.init(), replacing: paired)

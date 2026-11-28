@@ -26,6 +26,15 @@ extension Vision {
         return .days(days, until: deadline)
     }
 
+    /// 起案から期限までのうち、過ぎた割合。期限が無ければ nil。
+    public func elapsed(at now: Date) -> Double? {
+        guard let deadline else { return nil }
+        guard !isOverdue(at: now) else { return 1 }
+        let span = deadline.timeIntervalSince(createdAt)
+        guard span > 0 else { return nil }
+        return min(max(now.timeIntervalSince(createdAt) / span, 0), 1)
+    }
+
     func isOverdue(at now: Date) -> Bool {
         deadline.map { $0 < now } ?? false
     }
