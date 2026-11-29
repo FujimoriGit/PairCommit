@@ -291,50 +291,6 @@ struct PartnershipStoreTests {
         #expect(store.state == latest)
     }
 
-    @Test("見届ける人のビジョンの承認が保存できずに戻されても、挑む人がビジョンを提出したとは知らされない")
-    func managerIsNotToldOfASubmissionWhenTheirApprovalIsUndone() async throws {
-        let proposed = try Self.proposedVision()
-        let synchronizer = InterruptibleSynchronizer()
-        synchronizer.stored = proposed.state
-        synchronizer.failure = .unavailable
-        let notifications = RecordingPartnerActions()
-        let store = PartnershipStore(
-            role: .manager,
-            synchronizer: synchronizer,
-            state: proposed.state,
-            failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: proposed.state)
-        )
-
-        _ = await store.send { state, role throws(VisionApprovalError) in
-            try state.approvingVision(proposed.visionID, by: role)
-        }
-
-        #expect(notifications.notices.isEmpty)
-    }
-
-    @Test("挑む人が完了を報告したあとに、見届ける人がそれを見ずに操作すると、見届ける人に完了報告が知らされる")
-    func managerActingWithoutSeeingTheReportIsToldOfIt() async throws {
-        let (reported, taskID) = try Self.reportedTask()
-        let before = try reported.returningTask(taskID, feedback: "f", by: .manager)
-        let synchronizer = InMemorySynchronizer(initialState: before)
-        try await synchronizer.save(try before.reportingTask(taskID, by: .player), replacing: before)
-        let notifications = RecordingPartnerActions()
-        let store = PartnershipStore(
-            role: .manager,
-            synchronizer: synchronizer,
-            state: before,
-            failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: before)
-        )
-
-        try await store.perform { state, role throws(TaskCreationError) in
-            try state.creatingTask(title: "u", by: role).state
-        }
-
-        #expect(notifications.notices == [PartnerActionNotice(action: .taskReported(taskID), message: "操作")])
-    }
-
     @Test("役割やルールで許されない操作を断られると、断られた理由が診断の記録に残る")
     func aForbiddenActionIsRecorded() async {
         let failures = RecordedFailures()

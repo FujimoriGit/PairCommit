@@ -11,27 +11,11 @@ import Foundation
 
 extension PartnerActionAnnouncement {
     static var quiet: Self {
-        .init(knownState: StubKnownState(known: nil), unseen: StubUnseen(), notifying: SilentPartnerActions(), message: { _, _ in "" })
+        knowing(nil)
     }
 
-    static func recording(into notifications: RecordingPartnerActions, known: PartnershipState?) -> Self {
-        .init(knownState: StubKnownState(known: known), unseen: StubUnseen(), notifying: notifications, message: { _, _ in "操作" })
-    }
-}
-
-@MainActor
-final class RecordingPartnerActions: PartnerActionNotifying {
-    private(set) var notices: [PartnerActionNotice] = []
-    private(set) var badges: [Int] = []
-
-    func deliver(_ notices: [PartnerActionNotice]) async {
-        self.notices += notices
-    }
-
-    func withdrawAll() async {}
-
-    func showBadge(_ count: Int) async {
-        badges.append(count)
+    static func knowing(_ known: PartnershipState?) -> Self {
+        .init(knownState: StubKnownState(known: known), unseen: StubUnseen(), notifying: SilentPartnerActions(), message: { _, _ in "" })
     }
 }
 

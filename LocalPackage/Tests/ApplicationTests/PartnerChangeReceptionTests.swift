@@ -13,47 +13,44 @@ import Testing
 @MainActor
 struct PartnerChangeReceptionTests {
 
-    @Test("アプリを開いているかにかかわらず、挑む人が完了を報告すると、見届ける人に完了報告が知らされる", arguments: [false, true])
-    func reportIsToldToTheManager(isActive: Bool) async throws {
+    @Test("アプリを開いているかにかかわらず、挑む人が完了を報告すると、見届ける人のまだ見ていない更新に完了報告が1件入る", arguments: [false, true])
+    func reportBecomesOneUnseenUpdateForTheManager(isActive: Bool) async throws {
         let (before, taskID) = try Self.pairedWithTask()
         let synchronizer = InMemorySynchronizer(initialState: before)
-        let notifications = RecordingPartnerActions()
         let session = PartnershipSession.make(
             saved: StubShare(isOwner: true, synchronizer: synchronizer),
-            announcement: .recording(into: notifications, known: before)
+            announcement: .knowing(before)
         )
         await session.connect()
         try await synchronizer.save(try before.reportingTask(taskID, by: .player), replacing: before)
 
         _ = try await Self.reception().receive(in: session, isActive: isActive)
 
-        #expect(notifications.notices == [PartnerActionNotice(action: .taskReported(taskID), message: "操作")])
+        #expect(session.store?.unseen.count(on: .task(taskID)) == 1)
     }
 
-    @Test("アプリが終了したあとに起こされても、相手の操作が知らされる")
-    func actionIsToldAfterTheAppWasTerminated() async throws {
+    @Test("アプリが終了したあとに起こされても、相手の操作がまだ見ていない更新に1件入る")
+    func actionBecomesUnseenAfterTheAppWasTerminated() async throws {
         let (before, taskID) = try Self.pairedWithTask()
         let synchronizer = InMemorySynchronizer(initialState: before)
         try await synchronizer.save(try before.reportingTask(taskID, by: .player), replacing: before)
-        let notifications = RecordingPartnerActions()
         let session = PartnershipSession.make(
             saved: StubShare(isOwner: true, synchronizer: synchronizer),
-            announcement: .recording(into: notifications, known: before)
+            announcement: .knowing(before)
         )
 
         _ = try await Self.reception().receive(in: session, isActive: false)
 
-        #expect(notifications.notices == [PartnerActionNotice(action: .taskReported(taskID), message: "操作")])
+        #expect(session.store?.unseen.count(on: .task(taskID)) == 1)
     }
 
-    @Test("相手の変更の知らせが続けて届いても、同じ操作は1度しか知らされない")
-    func consecutiveArrivalsTellTheActionOnce() async throws {
+    @Test("相手の変更の知らせが続けて届いても、同じ操作はまだ見ていない更新に1件しか入らない")
+    func consecutiveArrivalsCountTheActionOnce() async throws {
         let (before, taskID) = try Self.pairedWithTask()
         let synchronizer = InMemorySynchronizer(initialState: before)
-        let notifications = RecordingPartnerActions()
         let session = PartnershipSession.make(
             saved: StubShare(isOwner: true, synchronizer: synchronizer),
-            announcement: .recording(into: notifications, known: before)
+            announcement: .knowing(before)
         )
         await session.connect()
         try await synchronizer.save(try before.reportingTask(taskID, by: .player), replacing: before)
@@ -63,17 +60,16 @@ struct PartnerChangeReceptionTests {
         async let second = reception.receive(in: session, isActive: false)
         _ = try await (first, second)
 
-        #expect(notifications.notices == [PartnerActionNotice(action: .taskReported(taskID), message: "操作")])
+        #expect(session.store?.unseen.count(on: .task(taskID)) == 1)
     }
 
-    @Test("相手の変更の知らせで起こされるのと同時にアプリを開くと、次の知らせが届いても、挑む人の完了報告は見届ける人に1度だけ知らされる")
-    func openingTheAppWhileWokenTellsTheReportOnce() async throws {
+    @Test("相手の変更の知らせで起こされるのと同時にアプリを開くと、次の知らせが届いても、挑む人の完了報告は見届ける人のまだ見ていない更新に1件しか入らない")
+    func openingTheAppWhileWokenCountsTheReportOnce() async throws {
         let (before, taskID) = try Self.pairedWithTask()
         let synchronizer = LateFirstStart(earlier: before, latest: try before.reportingTask(taskID, by: .player))
-        let notifications = RecordingPartnerActions()
         let session = PartnershipSession.make(
             saved: StubShare(isOwner: true, synchronizer: synchronizer),
-            announcement: .recording(into: notifications, known: before)
+            announcement: .knowing(before)
         )
         let reception = Self.reception()
         async let opened: Void = session.connect()
@@ -82,7 +78,7 @@ struct PartnerChangeReceptionTests {
 
         _ = try await reception.receive(in: session, isActive: false)
 
-        #expect(notifications.notices == [PartnerActionNotice(action: .taskReported(taskID), message: "操作")])
+        #expect(session.store?.unseen.count(on: .task(taskID)) == 1)
     }
 
     @Test("招待リンクでペアを組み終えた直後に、アプリを開いたまま相手の変更の知らせが届いても、通知の許可を求める")

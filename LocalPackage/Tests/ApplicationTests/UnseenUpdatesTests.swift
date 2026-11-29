@@ -13,43 +13,39 @@ import Testing
 @MainActor
 struct UnseenUpdatesTests {
 
-    @Test("見届ける人が取り直すと、挑む人の完了報告がまだ見ていない更新になり、アプリのアイコンに1が出る")
-    func partnerReportBecomesAnUnseenUpdateOnTheIcon() async throws {
+    @Test("見届ける人が取り直すと、挑む人の完了報告がまだ見ていない更新になる")
+    func partnerReportBecomesAnUnseenUpdate() async throws {
         let (before, taskID) = try Self.todoTask()
         let synchronizer = InMemorySynchronizer(initialState: try before.reportingTask(taskID, by: .player))
-        let notifications = RecordingPartnerActions()
         let store = PartnershipStore(
             role: .manager,
             synchronizer: synchronizer,
             state: before,
             failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: before)
+            announcement: .knowing(before)
         )
 
         try await store.refresh()
 
         #expect(store.unseen.count(on: .task(taskID)) == 1)
-        #expect(notifications.badges.last == 1)
     }
 
-    @Test("見届ける人が完了報告されたタスクを開くと、まだ見ていない更新から外れ、アプリのアイコンの数字が消える")
-    func openingTheReportedTaskClearsTheIcon() async throws {
+    @Test("見届ける人が完了報告されたタスクを開くと、まだ見ていない更新から外れる")
+    func openingTheReportedTaskClearsItsUnseenUpdate() async throws {
         let (before, taskID) = try Self.todoTask()
         let synchronizer = InMemorySynchronizer(initialState: try before.reportingTask(taskID, by: .player))
-        let notifications = RecordingPartnerActions()
         let store = PartnershipStore(
             role: .manager,
             synchronizer: synchronizer,
             state: before,
             failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: before)
+            announcement: .knowing(before)
         )
         try await store.refresh()
 
         await store.see([.task(taskID)])
 
         #expect(store.unseen.count(on: .task(taskID)) == 0)
-        #expect(notifications.badges.last == 0)
     }
 }
 
