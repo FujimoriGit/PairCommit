@@ -42,7 +42,7 @@ PairCommit ── 2人で使うコミットメントデバイス（アカウン�
 
 ## コーディング規約
 
-規約のうち機械化できるものは **SwiftLint（SPMプラグイン、ビルドごとに実行）** が強制する。ルールの実体はリポジトリルートの `.swiftlint.yml` のみ（Packages 配下は `parent_config` で継承）。
+規約のうち機械化できるものは **SwiftLint（SPMプラグイン、ビルドごとに実行）** が強制する。ルールの実体はリポジトリルートの `.swiftlint.yml` のみ（Packages 配下は `parent_config` で継承）。例外は Application の関数の分岐の上限で、`LocalPackage/Sources/Application/.swiftlint.yml` が Application のファイルにだけ重ねる（ルートの設定では、上限をディレクトリごとに変えられない）。
 
 - **Swift のセマンティクスに沿って書く。**
   - Optional・エラーは握り潰さず型で表現する。force unwrap (`!`) は禁止（lint error）。

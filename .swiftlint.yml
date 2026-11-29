@@ -1,4 +1,4 @@
-# SwiftLint 設定（唯一のソース。Packages 配下は parent_config でこれを継承する）。
+# SwiftLint 設定（Packages 配下は parent_config でこれを継承する。例外は LocalPackage/Sources/Application/.swiftlint.yml）。
 # 導入は SPM プラグイン（SwiftLintPlugins）。ビルドのたびに走るので CI/ローカルで条件が揃う。
 
 excluded:

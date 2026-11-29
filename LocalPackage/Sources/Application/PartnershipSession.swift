@@ -277,10 +277,14 @@ private extension PartnershipSession {
             await returnToRolePicker(with: isResumed ? .partnershipEnded : .partnerSetupMissing)
             return
         }
+        await use(started, on: share, isResumed: isResumed, requestingPermission: requestingPermission)
+    }
+
+    func use(_ store: PartnershipStore, on share: any PairedShare, isResumed: Bool, requestingPermission: Bool) async {
         if requestingPermission {
             await nudges.requestPermission()
         }
-        connection = .paired(share, started)
+        connection = .paired(share, store)
         guard !isResumed else { return }
         do throws(PairingFailure) {
             try await share.endOtherPairs()

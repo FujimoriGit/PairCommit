@@ -152,7 +152,8 @@ private extension RemotePairing {
         }
     }
 
-    static func waitForNextPoll() async -> Bool {
+    static func continuesPolling() async -> Bool {
+        guard !Task.isCancelled else { return false }
         do {
             try await Task.sleep(for: pollingInterval)
             return true
@@ -203,16 +204,17 @@ private extension RemotePairing {
             step = .sent(ownerRole: ownerRole)
             inviting.save(.sent(ownerRole: ownerRole))
         }
-        while true {
-            let progress = try await inviting.advance(ownerRole: ownerRole)
-            guard !Task.isCancelled else { return nil }
+        let inviting = inviting
+        return try await poll { () async throws(PairingFailure) in
+            try await inviting.advance(ownerRole: ownerRole)
+        } until: { progress in
             switch progress {
             case .waiting(let url):
                 invitationURL = url
+                return nil
             case .paired(let share):
                 return share
             }
-            guard await Self.waitForNextPoll() else { return nil }
         }
     }
 
@@ -224,13 +226,24 @@ private extension RemotePairing {
             inviting.save(.joined)
         }
         guard case .joined = step else { return nil }
-        while true {
-            let joined = try await inviting.advanceJoining()
-            guard !Task.isCancelled else { return nil }
-            if let joined {
-                return joined
+        let inviting = inviting
+        return try await poll { () async throws(PairingFailure) in
+            try await inviting.advanceJoining()
+        } until: { $0 }
+    }
+
+    /// 打ち切られるまで、間をおいて `attempt` を繰り返す。
+    /// - Parameter outcome: `attempt` の結果からペアができたかを読む。打ち切られたあとに届いた結果は読まない。
+    func poll<Progress>(
+        _ attempt: () async throws(PairingFailure) -> Progress,
+        until outcome: (Progress) -> (any PairedShare)?
+    ) async throws(PairingFailure) -> (any PairedShare)? {
+        repeat {
+            let progress = try await attempt()
+            if !Task.isCancelled, let paired = outcome(progress) {
+                return paired
             }
-            guard await Self.waitForNextPoll() else { return nil }
-        }
+        } while await Self.continuesPolling()
+        return nil
     }
 }

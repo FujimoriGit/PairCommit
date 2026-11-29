@@ -1,0 +1,5 @@
+# Application は手順を組み立てるだけにする。判断は Domain の関数に書き、その返り値で確かめる。
+cyclomatic_complexity:
+  warning: 3
+  error: 3
+  ignores_case_statements: true
