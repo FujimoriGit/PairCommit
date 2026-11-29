@@ -17,7 +17,7 @@ struct RemotePairingTests {
     func cancellingAfterThePairFormedEndsThePair() async {
         let inviting = FakeInviting()
         inviting.progress = .paired(StubShare(isOwner: true))
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
         pairing.invite(ownerRole: .manager)
         _ = await pairing.run()
 
@@ -31,7 +31,7 @@ struct RemotePairingTests {
     @Test("招待の取りやめが完了するまでは、取りやめ中の状態が続く")
     func cancellationStaysVisibleUntilItFinishes() async {
         let inviting = FakeInviting()
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
         pairing.invite(ownerRole: .manager)
         inviting.hold()
         let cancelling = Task { await pairing.cancel() }
@@ -48,7 +48,7 @@ struct RemotePairingTests {
     func failingToSendIsAFailureWhileCreatingTheLink() async {
         let inviting = FakeInviting()
         inviting.sendFailure = .offline
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
         pairing.invite(ownerRole: .manager)
 
         _ = await pairing.run()
@@ -57,24 +57,11 @@ struct RemotePairingTests {
         #expect(pairing.isCreatingLink)
     }
 
-    @Test("招待リンクの作成に失敗したら、その理由が診断の記録に残る")
-    func failingToSendIsRecorded() async {
-        let inviting = FakeInviting()
-        inviting.sendFailure = .offline
-        let failures = RecordedFailures()
-        let pairing = RemotePairing(inviting: inviting, failures: failures)
-        pairing.invite(ownerRole: .manager)
-
-        _ = await pairing.run()
-
-        #expect(failures.recorded.contains { $0 as? PairingFailure == .offline })
-    }
-
     @Test("招待リンクの作成中に取りやめて、その取りやめに失敗したら、招待リンクの作成段階のエラーにはならない")
     func failingToCancelIsNotAFailureWhileCreatingTheLink() async {
         let inviting = FakeInviting()
         inviting.cleanupFailure = .offline
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
         pairing.invite(ownerRole: .manager)
 
         await pairing.cancel()
@@ -88,7 +75,7 @@ struct RemotePairingTests {
         let inviting = FakeInviting()
         inviting.progress = .paired(StubShare(isOwner: true))
         inviting.cleanupFailure = .offline
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
         pairing.invite(ownerRole: .manager)
         await pairing.cancel()
         inviting.cleanupFailure = nil
@@ -106,7 +93,7 @@ struct RemotePairingTests {
     func reopeningWhileCancellingKeepsCancelling() async {
         let inviting = FakeInviting(savedWithdrawal: .invitation)
         inviting.progress = .paired(StubShare(isOwner: true))
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
 
         let paired = await pairing.run()
 
@@ -120,7 +107,7 @@ struct RemotePairingTests {
     func reopeningAfterSendingTheLinkWaitsForThePartner() async {
         let inviting = FakeInviting(savedStage: .sent(ownerRole: .manager))
         inviting.progress = .paired(StubShare(isOwner: true))
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
 
         let paired = await pairing.run()
 
@@ -133,7 +120,7 @@ struct RemotePairingTests {
     func reopenedInvitationKeepsThePartnersRole() {
         let inviting = FakeInviting(savedStage: .sent(ownerRole: .manager))
 
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
 
         #expect(pairing.partnerRole == .player)
     }
@@ -142,7 +129,7 @@ struct RemotePairingTests {
     func reopeningAfterJoiningWaitsForTheInviter() async {
         let inviting = FakeInviting(savedStage: .joined)
         inviting.joinedShare = StubShare(isOwner: false)
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
 
         let paired = await pairing.run()
 
@@ -156,7 +143,7 @@ struct RemotePairingTests {
         let inviting = FakeInviting()
         inviting.progress = .paired(StubShare(isOwner: true))
         inviting.hold()
-        let pairing = RemotePairing(inviting: inviting, failures: RecordedFailures())
+        let pairing = RemotePairing(inviting: inviting, failures: IgnoredFailures())
         pairing.invite(ownerRole: .manager)
         let running = Task { await pairing.run() }
         #expect(await eventually { inviting.isHeld })

@@ -63,17 +63,16 @@ public final class PartnershipStore {
             failures: failures,
             announcement: announcement
         )
-        await announcement.announce(state, to: role)
-        unseen = announcement.lastUnseen
+        await receive(state, since: announcement.lastKnown)
     }
 
     /// 最新の状態を取り直し、前に受け取った状態から相手が行った操作を通知する。
     public func refresh() async throws(SyncFailure) {
         let failure = await serialized { [self] () -> SyncFailure? in
             do throws(SyncFailure) {
+                let known = state
                 state = try await synchronizer.load()
-                await announcement.announce(state, to: role)
-                unseen = announcement.lastUnseen
+                await receive(state, since: known)
                 return nil
             } catch {
                 return error
@@ -129,8 +128,8 @@ public final class PartnershipStore {
     /// 開いて見た対象を、まだ見ていない更新から外す。
     public func see(_ subjects: Set<Note.Subject>) async {
         guard subjects.contains(where: { unseen.count(on: $0) > 0 }) else { return }
-        await announcement.see(subjects, in: state)
-        unseen = announcement.lastUnseen
+        unseen = unseen.seeing(subjects).keeping(in: state)
+        await announcement.leave(unseen)
     }
 }
 
@@ -154,24 +153,27 @@ private extension PartnershipStore {
         state = next
         do throws(SyncFailure) {
             try await synchronizer.save(next, replacing: base)
-            await announcement.announce(next, to: role)
-            unseen = announcement.lastUnseen
+            await receive(next, since: base)
             return nil
         } catch {
             switch error {
             case .outdated(let latest) where remaining > 1:
-                await announcement.announce(latest, to: role)
-                unseen = announcement.lastUnseen
+                await receive(latest, since: base)
                 return await apply(transform, to: latest, remaining: remaining - 1)
             case .outdated(let latest):
                 state = latest
-                await announcement.announce(latest, to: role)
-                unseen = announcement.lastUnseen
+                await receive(latest, since: base)
             case .unavailable:
                 state = base
             }
             return .notSynchronized(error)
         }
+    }
+
+    func receive(_ received: PartnershipState, since known: PartnershipState?) async {
+        let actions = known.map { received.partnerActions(since: $0, for: role) } ?? []
+        unseen = unseen.adding(actions).keeping(in: received)
+        await announcement.announce(actions, in: received, leaving: unseen)
     }
 
     // 保存と取り直しを1件ずつ流す。重ねると、サーバーに着く順とローカルの順が食い違う。

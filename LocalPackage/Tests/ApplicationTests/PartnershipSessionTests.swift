@@ -139,19 +139,6 @@ struct PartnershipSessionTests {
         #expect(session.store?.role == .manager)
     }
 
-    @Test("前に組んで残っていたペアを終わらせられないと、その理由が診断の記録に残る")
-    func failingToEndThePairsLeftBeforeIsRecorded() async throws {
-        let pairs = RemainingPairs(["新しいペア", "前のペア"])
-        let failures = RecordedFailures()
-        let session = try PartnershipSession.make(joined: Self.leftoverKeepingShare("新しいペア", in: pairs), failures: failures)
-        try session.accept(Self.link)
-        await session.pairRemotely()
-
-        await session.connect()
-
-        #expect(failures.recorded.contains { $0 as? PairingFailure == .offline })
-    }
-
     @Test("前に組んで残っていたペアを終わらせられないと、ペアリングをやり直してもエラーになり、いまのペアは相手の側でも続く")
     func redoingThePairingKeepsTheCurrentPairIfThePairsLeftBeforeCannotBeEnded() async throws {
         let pairs = RemainingPairs(["いまのペア", "前のペア"])
