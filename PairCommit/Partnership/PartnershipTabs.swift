@@ -205,7 +205,7 @@ private extension PartnershipTabs {
                     vision: closed.vision,
                     outcome: closed.outcome,
                     tasks: store.state.tasks(for: id),
-                    notes: store.state.notes(on: .vision(id)),
+                    notes: store.state.history(on: .vision(id)),
                     pairing: store.state.pairing,
                     role: store.role,
                     linkPreviewing: linkPreviewing

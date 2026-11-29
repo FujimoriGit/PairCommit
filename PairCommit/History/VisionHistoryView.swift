@@ -12,7 +12,7 @@ struct VisionHistoryView: View {
     let vision: Vision
     let outcome: Vision.Outcome
     let tasks: [TaskItem]
-    let notes: [Note]
+    let notes: [Note.Entry]
     let pairing: Pairing?
     let role: Role
     let linkPreviewing: any LinkPreviewing
@@ -23,7 +23,10 @@ struct VisionHistoryView: View {
             SectionHeader(text: String(localized: .commonTasks))
             taskList
             if !notes.isEmpty {
-                NoteTimeline(notes: notes, pairing: pairing, role: role, linkPreviewing: linkPreviewing)
+                SectionHeader(text: String(localized: .noteSection))
+                ForEach(notes) { entry in
+                    row(entry)
+                }
             }
         }
         .navigationTitle(.commonHistory)
@@ -45,6 +48,21 @@ private extension VisionHistoryView {
             ForEach(tasks) { task in
                 TaskSummaryRow(task: task)
             }
+        }
+    }
+
+    @ViewBuilder
+    func row(_ entry: Note.Entry) -> some View {
+        if let feedback = entry.feedback {
+            VStack(alignment: .leading, spacing: 4) {
+                FeedbackBox(feedback: feedback)
+                Text(entry.note.writtenAt, format: Date.FormatStyle.monthDayTime)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+            }
+        } else {
+            NoteRow(note: entry.note, pairing: pairing, role: role, linkPreviewing: linkPreviewing)
         }
     }
 }
@@ -78,15 +96,17 @@ private extension VisionHistoryView {
 
 #Preview("記録のビジョンのやりとり") {
     let vision = Vision.preview(status: .achieved, deadline: .preview(daysLater: -10))
+    let state = PartnershipStore.preview(role: .manager, visions: [vision], notes: [
+        .previewSendingBack(vision),
+        .preview(on: .vision(vision.id), kind: .report, author: .player, number: 2, body: "最初の1か月で3kg減った"),
+        .preview(on: .vision(vision.id), kind: .reminder, author: .manager, number: 3, body: "健康診断の結果も見せてほしい")
+    ]).state
     NavigationStack {
         VisionHistoryView(
             vision: vision,
             outcome: .achieved,
             tasks: [.preview(visionID: vision.id, title: "毎日30分歩く", status: .approved, reaction: .happy)],
-            notes: [
-                .preview(on: .vision(vision.id), kind: .report, author: .player, number: 1, body: "最初の1か月で3kg減った"),
-                .preview(on: .vision(vision.id), kind: .reminder, author: .manager, number: 2, body: "健康診断の結果も見せてほしい")
-            ],
+            notes: state.history(on: .vision(vision.id)),
             pairing: nil,
             role: .manager,
             linkPreviewing: OfflineLinkPreviews()

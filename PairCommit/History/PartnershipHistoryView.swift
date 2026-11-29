@@ -39,7 +39,7 @@ private extension PartnershipHistoryView {
                         vision: closed.vision,
                         outcome: closed.outcome,
                         tasks: state.tasks(for: closed.id),
-                        notes: state.notes(on: .vision(closed.id)),
+                        notes: state.history(on: .vision(closed.id)),
                         pairing: state.pairing,
                         role: role,
                         linkPreviewing: linkPreviewing
