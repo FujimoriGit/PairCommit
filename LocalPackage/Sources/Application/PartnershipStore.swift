@@ -70,9 +70,10 @@ public final class PartnershipStore {
     public func refresh() async throws(SyncFailure) {
         let failure = await serialized { [self] () -> SyncFailure? in
             do throws(SyncFailure) {
+                let loaded = try await synchronizer.load()
                 let known = state
-                state = try await synchronizer.load()
-                await receive(state, since: known)
+                state = loaded
+                await receive(loaded, since: known)
                 return nil
             } catch {
                 return error
@@ -173,7 +174,9 @@ private extension PartnershipStore {
     func receive(_ received: PartnershipState, since known: PartnershipState?) async {
         let actions = known.map { received.partnerActions(since: $0, for: role) } ?? []
         unseen = unseen.adding(actions).keeping(in: received)
-        await announcement.announce(actions, in: received, leaving: unseen)
+        await announcement.announce(actions, in: received)
+        // 通知を届けている間に、開いて見た対象が外れていることがある。
+        await announcement.leave(unseen)
     }
 
     // 保存と取り直しを1件ずつ流す。重ねると、サーバーに着く順とローカルの順が食い違う。

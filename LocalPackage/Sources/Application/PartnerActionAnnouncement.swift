@@ -37,13 +37,11 @@ public struct PartnerActionAnnouncement: Sendable {
 
     /// サーバーから受け取った状態だけを渡す。
     @MainActor
-    func announce(_ actions: [PartnerAction], in received: PartnershipState, leaving next: UnseenUpdates) async {
+    func announce(_ actions: [PartnerAction], in received: PartnershipState) async {
         knownState.keep(received)
-        unseen.keep(next)
         if !actions.isEmpty {
             await notifying.deliver(actions.map { PartnerActionNotice(action: $0, message: message($0, received)) })
         }
-        await notifying.showBadge(next.total)
     }
 
     @MainActor
