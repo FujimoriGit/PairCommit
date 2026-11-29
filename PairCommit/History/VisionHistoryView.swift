@@ -96,11 +96,11 @@ private extension VisionHistoryView {
 
 #Preview("記録のビジョンのやりとり") {
     let vision = Vision.preview(status: .achieved, deadline: .preview(daysLater: -10))
-    let state = PartnershipStore.preview(role: .manager, visions: [vision], notes: [
+    let state = PartnershipState(visions: [vision], notes: [
         .previewSendingBack(vision),
         .preview(on: .vision(vision.id), kind: .report, author: .player, number: 2, body: "最初の1か月で3kg減った"),
         .preview(on: .vision(vision.id), kind: .reminder, author: .manager, number: 3, body: "健康診断の結果も見せてほしい")
-    ]).state
+    ])
     NavigationStack {
         VisionHistoryView(
             vision: vision,
