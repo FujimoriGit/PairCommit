@@ -106,7 +106,7 @@ private extension CancelledTaskView {
                         on: .task(task.id),
                         kind: .feedback(.cancelled),
                         author: .manager,
-                        number: 1,
+                        number: 3,
                         body: "体重より、ジムに行った回数を記録しよう"
                     )
                 ]
