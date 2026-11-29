@@ -8,6 +8,7 @@
 import Application
 import Domain
 import Foundation
+import Synchronization
 
 extension PartnershipSession {
     static func make(
@@ -116,19 +117,18 @@ final class SilentChannel: NearbyChannel {
     func send(_ text: String) throws(PairingFailure) {}
 }
 
-final class KeptGlance: GlanceKeeping, @unchecked Sendable {
-    private let lock = NSLock()
-    private var glance: Glance?
+final class KeptGlance: GlanceKeeping {
+    private let glance: Mutex<Glance?>
 
     init(_ glance: Glance?) {
-        self.glance = glance
+        self.glance = .init(glance)
     }
 
     var current: Glance? {
-        lock.withLock { glance }
+        glance.withLock { $0 }
     }
 
     func keep(_ glance: Glance?) {
-        lock.withLock { self.glance = glance }
+        self.glance.withLock { $0 = glance }
     }
 }

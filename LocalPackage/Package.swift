@@ -5,7 +5,7 @@ let package = Package(
     name: "LocalPackage",
     platforms: [
         .iOS("18.6"),
-        .macOS("14.0"),
+        .macOS("15.0"),
     ],
     products: [
         .library(name: "Domain", targets: ["Domain"]),
