@@ -70,7 +70,7 @@ public struct PartnershipState: Sendable, Codable, Equatable {
     /// 承認・差し戻しに添えた言葉も含めて、書いた順に並べた書き込み。
     public func history(on subject: Note.Subject) -> [Note.Entry] {
         notes(on: subject).map { note in
-            .init(note: note, feedback: feedbackJudgment(of: note).map { .init(judgment: $0, body: note.body) })
+            .init(note: note, judgment: feedbackJudgment(of: note))
         }
     }
 

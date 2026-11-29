@@ -95,7 +95,7 @@ private extension PlayerVisionView {
     @ViewBuilder
     func revisionForm(_ vision: Vision) -> some View {
         if let feedback = store.state.feedback(on: .vision(vision.id)) {
-            FeedbackBox(feedback: feedback)
+            FeedbackBox(judgment: feedback.judgment, text: feedback.body)
         }
         fields
         VStack(spacing: 10) {

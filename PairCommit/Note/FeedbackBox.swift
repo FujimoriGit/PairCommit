@@ -9,21 +9,22 @@ import Domain
 import SwiftUI
 
 struct FeedbackBox: View {
-    let feedback: Note.Feedback
+    let judgment: Note.Judgment
+    let text: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(feedback.judgment.title)
+            Text(judgment.title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(feedback.judgment.tint)
-            Text(AttributedString(linkingURLsIn: feedback.body))
+                .foregroundStyle(judgment.tint)
+            Text(AttributedString(linkingURLsIn: text))
                 .font(.subheadline)
                 .textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
-        .background(feedback.judgment.tint.opacity(0.14), in: .rect(cornerRadius: 12))
+        .background(judgment.tint.opacity(0.14), in: .rect(cornerRadius: 12))
     }
 }
 

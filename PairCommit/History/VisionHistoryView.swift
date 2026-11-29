@@ -53,9 +53,9 @@ private extension VisionHistoryView {
 
     @ViewBuilder
     func row(_ entry: Note.Entry) -> some View {
-        if let feedback = entry.feedback {
+        if let judgment = entry.judgment {
             VStack(alignment: .leading, spacing: 4) {
-                FeedbackBox(feedback: feedback)
+                FeedbackBox(judgment: judgment, text: entry.note.body)
                 Text(entry.note.writtenAt, format: Date.FormatStyle.monthDayTime)
                     .font(.caption2)
                     .foregroundStyle(.secondary)

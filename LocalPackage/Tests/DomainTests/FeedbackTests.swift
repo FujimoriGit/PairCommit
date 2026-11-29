@@ -103,19 +103,20 @@ struct FeedbackTests {
         #expect(approved.feedback(on: .vision(visionID)) == nil)
     }
 
-    @Test("差し戻されたあとに承認されたビジョンに挑む人が書き込むと、ビジョンの記録には差し戻しの理由と書き込みが書いた順に並ぶ")
+    @Test("差し戻されてから承認されたビジョンを見届ける人が達成にすると、記録には差し戻しの理由と書き込みが書いた順に並ぶ")
     func visionHistoryListsReturnReasonAndNotesInWrittenOrder() throws {
         let (proposed, visionID) = try PartnershipState().proposedVision()
         let approved = try proposed
             .rejectingVision(visionID, feedback: "期限を決めてほしい", by: .manager)
             .proposingVision(visionID, by: .player)
             .approvingVision(visionID, by: .manager)
+            .writingNote("1週目は3回歩いた", on: .vision(visionID), by: .player)
 
-        let written = try approved.writingNote("1週目は3回歩いた", on: .vision(visionID), by: .player)
+        let achieved = try approved.closingVision(visionID, as: .achieved, by: .manager)
 
-        let history = written.history(on: .vision(visionID))
+        let history = achieved.history(on: .vision(visionID))
         #expect(history.map(\.note.body) == ["期限を決めてほしい", "1週目は3回歩いた"])
-        #expect(history.map(\.feedback?.judgment) == [.returned, nil])
+        #expect(history.map(\.judgment) == [.returned, nil])
     }
 
     @Test("差し戻しの理由は、やりとりに並ばない")
