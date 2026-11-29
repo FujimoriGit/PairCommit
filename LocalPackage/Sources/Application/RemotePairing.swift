@@ -232,8 +232,7 @@ private extension RemotePairing {
         } until: { $0 }
     }
 
-    /// 打ち切られるまで、間をおいて `attempt` を繰り返す。
-    /// - Parameter outcome: `attempt` の結果からペアができたかを読む。打ち切られたあとに届いた結果は読まない。
+    // 打ち切られたあとに届いた結果は読まない。
     func poll<Progress>(
         _ attempt: () async throws(PairingFailure) -> Progress,
         until outcome: (Progress) -> (any PairedShare)?

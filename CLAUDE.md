@@ -31,8 +31,8 @@ PairCommit ── 2人で使うコミットメントデバイス（アカウン�
   - **中心は Domain。依存は内側にだけ向く。** Domain はアプリが何であるか（概念と規則）だけを知り、外界（iCloud・端末間の通信・端末への保存・OS・画面）を知らない。CloudKit・UIKit・SwiftUI のような Apple にしかないフレームワークを import しない（Foundation は使ってよい）。
   - **外界との約束は Domain が持つ。** 外界に頼むこと（保存・共有・通信など）は、Domain の言葉で protocol にし、その失敗の型と一緒に Domain に置く。クリーンアーキテクチャの図ではこの interface は Use Cases の円にあるが、このリポジトリでは Domain に置くと決めている。外界の実装は約束を満たす差し替え可能な部品で、約束の置き場所を決める側ではない。
   - **層ごとの役割と、見てよい相手。**
-    - `Domain`（Entities の円と、図では Use Cases の円にある外界との約束）: 概念・規則・外界との約束。何も見ない。不変条件（active な Vision は高々1個 / ロール権限 / 状態遷移）はすべて集約ルートで強制し、ほかの層に分散させない。
-    - `Application`（Use Cases の円。図では Application Business Rules）: Domain の約束を使って、利用者の手順を組み立てる。手順の決まりはここに置く。見てよいのは Domain だけ。アプリのターゲットのことではない。
+    - `Domain`（Entities の円と、図では Use Cases の円にある外界との約束）: 概念・規則・外界との約束と、手順の中の判断（何が届いたら次に何をするか）。何も見ない。不変条件（active な Vision は高々1個 / ロール権限 / 状態遷移）はすべて集約ルートで強制し、ほかの層に分散させない。
+    - `Application`（Use Cases の円。図では Application Business Rules）: Domain の約束を使って、利用者の手順を組み立てる。手順の中の判断は Domain の関数に書き、Application はその返り値どおりに外界を呼ぶ。見てよいのは Domain だけ。アプリのターゲットのことではない。
     - `Infrastructure`（外側の円。Interface Adapters と Frameworks & Drivers）: Domain の約束を外界の技術で満たす。見てよいのは Domain だけで、Application は見ない。
     - 画面（外側の円。Interface Adapters と Frameworks & Drivers）: Application を呼んで結果を表示する。手順の決まりを持たず、Infrastructure を見ない。
     - App（組み立て。Main コンポーネント）: Infrastructure の実装を作り、Application と画面に渡す。外側どうしを結び付けるのはここだけ。

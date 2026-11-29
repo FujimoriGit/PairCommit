@@ -129,7 +129,7 @@ public final class PartnershipStore {
     /// 開いて見た対象を、まだ見ていない更新から外す。
     public func see(_ subjects: Set<Note.Subject>) async {
         guard subjects.contains(where: { unseen.count(on: $0) > 0 }) else { return }
-        unseen = unseen.seeing(subjects).keeping(in: state)
+        unseen = unseen.seeing(subjects, in: state)
         await announcement.leave(unseen)
     }
 }
@@ -172,8 +172,8 @@ private extension PartnershipStore {
     }
 
     func receive(_ received: PartnershipState, since known: PartnershipState?) async {
-        let actions = known.map { received.partnerActions(since: $0, for: role) } ?? []
-        unseen = unseen.adding(actions).keeping(in: received)
+        let actions = received.partnerActions(since: known, for: role)
+        unseen = unseen.adding(actions, in: received)
         await announcement.announce(actions, in: received)
         // 通知を届けている間に、開いて見た対象が外れていることがある。
         await announcement.leave(unseen)

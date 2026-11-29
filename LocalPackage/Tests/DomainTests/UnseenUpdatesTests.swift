@@ -19,7 +19,7 @@ struct UnseenUpdatesTests {
             .writingNote("今週は2回行けた", on: .task(taskID), by: .player)
         let actions = after.partnerActions(since: before, for: .manager)
 
-        let unseen = UnseenUpdates().adding(actions)
+        let unseen = UnseenUpdates().adding(actions, in: after)
 
         #expect(unseen.count(on: .task(taskID)) == 2)
     }
@@ -27,10 +27,10 @@ struct UnseenUpdatesTests {
     @Test("タスクを開くと、そのタスクの更新だけがまだ見ていない更新から外れる")
     func openingATaskClearsOnlyItsUpdates() throws {
         let (state, opened) = try PartnershipState().activeVisionWithTask(title: "a")
-        let (_, other) = try state.creatingTask(title: "b", by: .manager)
-        let unseen = UnseenUpdates().adding([.taskReported(opened), .taskReported(other)])
+        let (withOther, other) = try state.creatingTask(title: "b", by: .manager)
+        let unseen = UnseenUpdates().adding([.taskReported(opened), .taskReported(other)], in: withOther)
 
-        let seen = unseen.seeing([.task(opened)])
+        let seen = unseen.seeing([.task(opened)], in: withOther)
 
         #expect(seen.count(on: .task(opened)) == 0)
         #expect(seen.count(on: .task(other)) == 1)
@@ -40,10 +40,10 @@ struct UnseenUpdatesTests {
     func discardedVisionLeavesNoUnseenUpdate() throws {
         let (proposed, visionID) = try PartnershipState().proposedVision()
         let returned = try proposed.rejectingVision(visionID, feedback: "期限を決めてほしい", by: .manager)
-        let unseen = UnseenUpdates().adding(returned.partnerActions(since: proposed, for: .player))
+        let unseen = UnseenUpdates().adding(returned.partnerActions(since: proposed, for: .player), in: returned)
         let discarded = try returned.discardingVision(visionID, by: .player)
 
-        let kept = unseen.keeping(in: discarded)
+        let kept = unseen.adding(discarded.partnerActions(since: returned, for: .player), in: discarded)
 
         #expect(kept.count(on: .vision(visionID)) == 0)
     }
@@ -52,7 +52,7 @@ struct UnseenUpdatesTests {
     func submittedVisionCountsAsAnOpenVision() throws {
         let before = PartnershipState()
         let (after, _) = try before.proposedVision()
-        let unseen = UnseenUpdates().adding(after.partnerActions(since: before, for: .manager))
+        let unseen = UnseenUpdates().adding(after.partnerActions(since: before, for: .manager), in: after)
 
         let count = unseen.count(in: .openVisions, of: after)
 
@@ -63,7 +63,7 @@ struct UnseenUpdatesTests {
     func closedVisionCountsAsClosed() throws {
         let (before, visionID) = try PartnershipState().activeVision()
         let after = try before.closingVision(visionID, as: .achieved, by: .manager)
-        let unseen = UnseenUpdates().adding(after.partnerActions(since: before, for: .player))
+        let unseen = UnseenUpdates().adding(after.partnerActions(since: before, for: .player), in: after)
 
         let count = unseen.count(in: .closedVisions, of: after)
 
@@ -73,7 +73,7 @@ struct UnseenUpdatesTests {
     @Test("進行中のビジョンのタスクのまだ見ていない更新は、タスクの分に数えられる")
     func taskOfTheActiveVisionCountsAsAnOpenTask() throws {
         let (state, taskID) = try PartnershipState().activeVisionWithTask()
-        let unseen = UnseenUpdates().adding([.taskReported(taskID)])
+        let unseen = UnseenUpdates().adding([.taskReported(taskID)], in: state)
 
         let count = unseen.count(in: .openTasks, of: state)
 
@@ -85,7 +85,7 @@ struct UnseenUpdatesTests {
         let (state, taskID) = try PartnershipState().activeVisionWithTask()
         let visionID = try #require(state.activeVision?.id)
         let closed = try state.closingVision(visionID, as: .achieved, by: .manager)
-        let unseen = UnseenUpdates().adding([.taskReported(taskID)])
+        let unseen = UnseenUpdates().adding([.taskReported(taskID)], in: state)
 
         let count = unseen.count(in: .closedVisions, of: closed)
 

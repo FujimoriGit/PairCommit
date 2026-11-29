@@ -47,7 +47,7 @@ public final class NearbyPairing {
 
     public func start(as role: Role) {
         guard handshake == nil else { return }
-        advance(to: NearbyHandshake(role: role))
+        advance(to: .init(role: role))
     }
 
     public func reset() {
@@ -79,7 +79,6 @@ private extension NearbyPairing {
         }
     }
 
-    /// - Parameter share: `input` が知らせる、作り終えた共有か参加した共有。
     func receive(_ input: NearbyHandshake.Input, carrying share: (any PairedShare)? = nil) {
         guard let handshake else { return }
         advance(to: handshake.receiving(input), carrying: share)
@@ -88,12 +87,15 @@ private extension NearbyPairing {
     func advance(to next: NearbyHandshake, carrying share: (any PairedShare)? = nil) {
         let previous = phase
         handshake = next
-        for effect in next.effects {
-            perform(effect, carrying: share, after: previous)
+        // 行えなかったことは、並んだことをすべて行ってから知らせる。途中で知らせると、残りを次の段階のあとに行ってしまう。
+        let unperformed = next.effects.compactMap { perform($0, carrying: share, after: previous) }
+        for input in unperformed {
+            receive(input)
         }
     }
 
-    func perform(_ effect: NearbyHandshake.Effect, carrying share: (any PairedShare)?, after phase: Phase) {
+    // 行えなかったときは、手順に知らせることを返す。
+    func perform(_ effect: NearbyHandshake.Effect, carrying share: (any PairedShare)?, after phase: Phase) -> NearbyHandshake.Input? {
         switch effect {
         case .openChannel:
             openChannel()
@@ -101,11 +103,11 @@ private extension NearbyPairing {
             closeChannel()
             openChannel()
         case .send(let message):
-            send(message)
+            return send(message)
         case .prepareShare(let ownerRole):
             prepareShare(ownerRole: ownerRole)
         case .awaitShare:
-            awaitShare()
+            return awaitShare()
         case .acceptShare(let url):
             acceptShare(from: url)
         case .keepShare:
@@ -113,14 +115,15 @@ private extension NearbyPairing {
         case .dropShare:
             outcome = nil
         case .checkPartnerJoined:
-            checkPartnerJoined(after: nil)
+            return checkPartnerJoined(after: nil)
         case .checkPartnerJoinedAgain:
-            checkPartnerJoined(after: partnerJoinCheckInterval)
+            return checkPartnerJoined(after: partnerJoinCheckInterval)
         case .record(let failure):
             failures.record(failure, during: "nearby \(phase)")
         case .tearDown:
             tearDown()
         }
+        return nil
     }
 
     func openChannel() {
@@ -135,11 +138,12 @@ private extension NearbyPairing {
         channel.start()
     }
 
-    func send(_ message: NearbyMessage) {
+    func send(_ message: NearbyMessage) -> NearbyHandshake.Input? {
         do throws(PairingFailure) {
             try channel?.send(message.text)
+            return nil
         } catch {
-            receive(.notSent(message, error))
+            return .notSent(message, error)
         }
     }
 
@@ -155,14 +159,15 @@ private extension NearbyPairing {
     }
 
     // 待っているあいだに、切断や取り消しで終わっていたり、選び直されていたりすることがある。
-    func awaitShare() {
-        guard let preparing else { return }
+    func awaitShare() -> NearbyHandshake.Input? {
+        guard let preparing else { return .made(.failure(.unexpected)) }
         let channel = channel
         shareTask = Task {
             let prepared = await preparing.value
             guard self.channel === channel else { return }
             receive(.made(prepared.map(\.url)), carrying: try? prepared.get().share)
         }
+        return nil
     }
 
     func acceptShare(from url: URL) {
@@ -180,14 +185,15 @@ private extension NearbyPairing {
         }
     }
 
-    func checkPartnerJoined(after wait: Duration?) {
-        guard let share = outcome else { return }
+    func checkPartnerJoined(after wait: Duration?) -> NearbyHandshake.Input? {
+        guard let share = outcome else { return .partnerJoinChecked(.failure(.unexpected)) }
         let channel = channel
         Task {
             let checked = await Self.partnerJoinCheck(on: share, after: wait)
             guard self.channel === channel else { return }
             receive(checked)
         }
+        return nil
     }
 
     func tearDown() {

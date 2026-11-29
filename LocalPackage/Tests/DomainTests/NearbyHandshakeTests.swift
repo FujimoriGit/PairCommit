@@ -104,16 +104,11 @@ struct NearbyHandshakeTests {
         #expect(handshake.phase == .done)
     }
 
-    @Test("見届ける人がペアを保存している途中で近くの通信が切れても、保存を終えるまでは登録中のままになる")
-    func managerKeepsRegisteringWhenDisconnectedWhileSavingThePair() {
-        let handshake = Self.managerSaving.receiving(.disconnected)
-
-        #expect(handshake.phase == .sharing)
-    }
-
-    @Test("見届ける人が保存したペアを相手に送れないと、送れなかった理由でペアリングが失敗する")
-    func managerFailsPairingWhenTheSavedPairCannotBeSent() {
-        let saved = Self.managerSaving.receiving(.made(.success(Self.shareURL)))
+    @Test("見届ける人がペアを保存している途中で近くの通信が切れると、保存を終えたあとで、切断でペアリングが失敗する")
+    func managerFailsPairingAfterSavingWhenDisconnectedWhileSavingThePair() {
+        let saved = Self.managerSaving
+            .receiving(.disconnected)
+            .receiving(.made(.success(Self.shareURL)))
 
         let handshake = saved.receiving(.notSent(.share(Self.shareURL), .disconnected))
 
@@ -153,7 +148,7 @@ struct NearbyHandshakeTests {
 private extension NearbyHandshakeTests {
     static let shareURL = URL(fileURLWithPath: "/share")
 
-    /// 見届ける人が、挑む人を選んだ相手とつながり、ペアを保存している途中。
+    // 見届ける人が、挑む人を選んだ相手とつながり、ペアを保存している途中。
     static var managerSaving: NearbyHandshake {
         NearbyHandshake(role: .manager)
             .receiving(.connected)
