@@ -6,17 +6,12 @@
 //
 
 import Domain
-import Foundation
 
-final class RecordedFailures: FailureRecording, @unchecked Sendable {
-    private let lock = NSLock()
-    private var failures: [any Error] = []
-
-    var recorded: [any Error] {
-        lock.withLock { failures }
-    }
+@MainActor
+final class RecordedFailures: FailureRecording {
+    private(set) var recorded: [any Error] = []
 
     func record(_ failure: any Error, during operation: String) {
-        lock.withLock { failures.append(failure) }
+        recorded.append(failure)
     }
 }

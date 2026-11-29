@@ -27,25 +27,35 @@ public struct PartnerActionAnnouncement: Sendable {
         self.message = message
     }
 
+    var lastKnown: PartnershipState? {
+        knownState.lastKnown()
+    }
+
     var lastUnseen: UnseenUpdates {
         unseen.lastUnseen()
     }
 
-    /// サーバーから受け取った状態だけを渡す。
+    /// サーバーから受け取った状態だけを渡す。`known` は、その前にサーバーから受け取った状態。
+    /// - Returns: 相手の操作を足した、まだ見ていない更新。
     @MainActor
-    func announce(_ received: PartnershipState, to role: Role) async {
-        let known = knownState.lastKnown()
+    func announce(
+        _ received: PartnershipState,
+        since known: PartnershipState?,
+        adding current: UnseenUpdates,
+        to role: Role
+    ) async -> UnseenUpdates {
         knownState.keep(received)
         let actions = known.map { received.partnerActions(since: $0, for: role) } ?? []
         if !actions.isEmpty {
             await notifying.deliver(actions.map { PartnerActionNotice(action: $0, message: message($0, received)) })
         }
-        await record(unseen.lastUnseen().adding(actions).keeping(in: received))
+        return await record(current.adding(actions).keeping(in: received))
     }
 
+    /// - Returns: 見た対象を外した、まだ見ていない更新。
     @MainActor
-    func see(_ subjects: Set<Note.Subject>, in state: PartnershipState) async {
-        await record(unseen.lastUnseen().seeing(subjects).keeping(in: state))
+    func see(_ subjects: Set<Note.Subject>, in state: PartnershipState, from current: UnseenUpdates) async -> UnseenUpdates {
+        await record(current.seeing(subjects).keeping(in: state))
     }
 
     func clear() async {
@@ -59,8 +69,9 @@ public struct PartnerActionAnnouncement: Sendable {
 // MARK: - Private
 
 private extension PartnerActionAnnouncement {
-    func record(_ next: UnseenUpdates) async {
+    func record(_ next: UnseenUpdates) async -> UnseenUpdates {
         unseen.keep(next)
         await notifying.showBadge(next.total)
+        return next
     }
 }

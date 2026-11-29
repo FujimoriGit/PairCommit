@@ -36,3 +36,30 @@ file_header:
 line_length:
   warning: 140
   error: 200
+
+# データ競合の検査を外す書き方と、ロックで可変状態を共有する書き方を、実装でもテストでも禁止する。
+custom_rules:
+  unchecked_sendable:
+    name: "@unchecked Sendable"
+    regex: '@unchecked\s+Sendable'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "@unchecked Sendable は使わない。共有する可変状態を持たない作りにする"
+    severity: error
+  nonisolated_unsafe:
+    name: "nonisolated(unsafe)"
+    regex: 'nonisolated\(unsafe\)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "nonisolated(unsafe) は使わない。共有する可変状態を持たない作りにする"
+    severity: error
+  preconcurrency:
+    name: "@preconcurrency"
+    regex: '@preconcurrency'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "@preconcurrency は使わない。境界で Sendable な値に移すか、async/await に変換する"
+    severity: error
+  lock:
+    name: "ロック"
+    regex: '\b(NSLock|NSRecursiveLock|NSCondition|NSConditionLock|OSAllocatedUnfairLock|os_unfair_lock\w*|pthread_mutex\w*|DispatchSemaphore|Mutex|Atomic)\b|\bimport\s+Synchronization\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "ロックで可変状態を共有しない。共有する可変状態を持たない作りにする"
+    severity: error

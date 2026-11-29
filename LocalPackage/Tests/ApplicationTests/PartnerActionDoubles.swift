@@ -11,11 +11,11 @@ import Foundation
 
 extension PartnerActionAnnouncement {
     static var quiet: Self {
-        .init(knownState: MemoryKnownState(nil), unseen: MemoryUnseen(), notifying: SilentPartnerActions(), message: { _, _ in "" })
+        .init(knownState: StubKnownState(known: nil), unseen: StubUnseen(), notifying: SilentPartnerActions(), message: { _, _ in "" })
     }
 
     static func recording(into notifications: RecordingPartnerActions, known: PartnershipState?) -> Self {
-        .init(knownState: MemoryKnownState(known), unseen: MemoryUnseen(), notifying: notifications, message: { _, _ in "操作" })
+        .init(knownState: StubKnownState(known: known), unseen: StubUnseen(), notifying: notifications, message: { _, _ in "操作" })
     }
 }
 
@@ -35,38 +35,24 @@ final class RecordingPartnerActions: PartnerActionNotifying {
     }
 }
 
-final class MemoryKnownState: KnownStateKeeping, @unchecked Sendable {
-    private let lock = NSLock()
-    private var state: PartnershipState?
-
-    init(_ state: PartnershipState?) {
-        self.state = state
-    }
+private struct StubKnownState: KnownStateKeeping {
+    let known: PartnershipState?
 
     func lastKnown() -> PartnershipState? {
-        lock.withLock { state }
+        known
     }
 
-    func keep(_ state: PartnershipState) {
-        lock.withLock { self.state = state }
-    }
+    func keep(_ state: PartnershipState) {}
 
-    func forget() {
-        lock.withLock { state = nil }
-    }
+    func forget() {}
 }
 
-final class MemoryUnseen: UnseenKeeping, @unchecked Sendable {
-    private let lock = NSLock()
-    private var unseen = UnseenUpdates()
-
+private struct StubUnseen: UnseenKeeping {
     func lastUnseen() -> UnseenUpdates {
-        lock.withLock { unseen }
+        .init()
     }
 
-    func keep(_ unseen: UnseenUpdates) {
-        lock.withLock { self.unseen = unseen }
-    }
+    func keep(_ unseen: UnseenUpdates) {}
 }
 
 private struct SilentPartnerActions: PartnerActionNotifying {
