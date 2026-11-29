@@ -53,8 +53,6 @@ private extension PartnershipRootRecord {
         let pairing: Pairing?
         let visions: [Vision]
         let tasks: [TaskItem]
-        // 前の版のアプリが書いた状態には無い。前の版が書き戻すと消えるが、消えても直近の動いた回数が少なく出るだけなので、
-        // スキーマに項目を足して本番の環境へ反映し直すより、状態と一緒に置く
         let playerActivity: [Date]?
     }
 

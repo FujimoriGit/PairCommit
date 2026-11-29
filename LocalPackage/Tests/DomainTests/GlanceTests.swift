@@ -47,7 +47,7 @@ struct GlanceTests {
         #expect(glance == nil)
     }
 
-    @Test("挑む人がタスクを起案し、完了を報告し、書き込むと、その日に3回動いたことになる")
+    @Test("挑む人がタスクを起案し、完了を報告し、書き込むと、その日の挑む人の動いた回数が3回になる")
     func proposingReportingAndWritingCountAsThePlayersActivity() throws {
         let (active, _) = try Self.paired().activeVision()
         let (proposed, proposal) = try active.creatingTask(title: "起案", by: .player, now: Self.day(0))
@@ -62,7 +62,7 @@ struct GlanceTests {
         #expect(activity == [3])
     }
 
-    @Test("見届ける人がタスクを足しても書き込んでも、挑む人が動いたことにはならない")
+    @Test("見届ける人がタスクを足しても書き込んでも、挑む人の動いた回数は増えない")
     func managersActionsAreNotThePlayersActivity() throws {
         let (active, _) = try Self.paired().activeVision()
         let (created, taskID) = try active.creatingTask(title: "走る", by: .manager, now: Self.day(0))
