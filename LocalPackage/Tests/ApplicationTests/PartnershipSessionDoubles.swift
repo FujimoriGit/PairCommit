@@ -8,7 +8,6 @@
 import Application
 import Domain
 import Foundation
-import Synchronization
 
 extension PartnershipSession {
     static func make(
@@ -16,7 +15,7 @@ extension PartnershipSession {
         remaining: (any PairedShare)? = nil,
         joined: (any PairedShare)? = nil,
         nudges: any NudgeNotifying = SilentNudges(),
-        glances: any GlanceKeeping = KeptGlance(nil),
+        glances: any GlanceKeeping = SilentGlances(),
         announcement: PartnerActionAnnouncement = .quiet,
         failures: RecordedFailures = .init()
     ) -> PartnershipSession {
@@ -117,18 +116,6 @@ final class SilentChannel: NearbyChannel {
     func send(_ text: String) throws(PairingFailure) {}
 }
 
-final class KeptGlance: GlanceKeeping {
-    private let glance: Mutex<Glance?>
-
-    init(_ glance: Glance?) {
-        self.glance = .init(glance)
-    }
-
-    var current: Glance? {
-        glance.withLock { $0 }
-    }
-
-    func keep(_ glance: Glance?) {
-        self.glance.withLock { $0 = glance }
-    }
+struct SilentGlances: GlanceKeeping {
+    func keep(_ glance: Glance?) {}
 }
