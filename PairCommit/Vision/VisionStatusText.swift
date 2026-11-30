@@ -26,15 +26,6 @@ extension Vision {
         case .days: "calendar"
         }
     }
-
-    /// 起案から期限までのうち、過ぎた割合。期限が無ければ nil。
-    func elapsed(at now: Date) -> Double? {
-        switch countdown(at: now, in: .current) {
-        case .unbounded: nil
-        case .overdue: 1
-        case .days(_, let deadline): elapsed(at: now, until: deadline)
-        }
-    }
 }
 
 extension Vision.Progress {
@@ -43,15 +34,5 @@ extension Vision.Progress {
         fraction.map {
             String(localized: .visionCardTaskProgress(approved, total, $0.formatted(.percent.precision(.fractionLength(0)))))
         }
-    }
-}
-
-// MARK: - Private
-
-private extension Vision {
-    func elapsed(at now: Date, until deadline: Date) -> Double? {
-        let span = deadline.timeIntervalSince(createdAt)
-        guard span > 0 else { return nil }
-        return min(max(now.timeIntervalSince(createdAt) / span, 0), 1)
     }
 }

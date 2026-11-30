@@ -21,7 +21,7 @@ struct CancelledTaskView: View {
             ForEach(tasks) { task in
                 TaskSummaryRow(task: task) {
                     if let feedback = store.state.feedback(on: .task(task.id)) {
-                        FeedbackBox(feedback: feedback)
+                        FeedbackBox(judgment: feedback.judgment, text: feedback.body)
                     }
                     restoration(of: task)
                 }

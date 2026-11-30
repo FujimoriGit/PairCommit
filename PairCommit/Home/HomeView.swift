@@ -14,6 +14,7 @@ struct HomeView: View {
     let store: PartnershipStore
     let vision: Vision
     let now: Date
+    let linkPreviewing: any LinkPreviewing
 
     @State private var isShowingVision = false
 
@@ -37,7 +38,7 @@ struct HomeView: View {
         }
         .animation(.default, value: store.state)
         .navigationDestination(isPresented: $isShowingVision) {
-            ActiveVisionView(store: store, vision: vision, now: now)
+            ActiveVisionView(store: store, vision: vision, now: now, linkPreviewing: linkPreviewing)
         }
     }
 }
@@ -124,7 +125,8 @@ private extension HomeView {
                 ]
             ),
             vision: vision,
-            now: .preview
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
         )
     }
 }
@@ -139,7 +141,8 @@ private extension HomeView {
                 tasks: [.preview(visionID: vision.id, title: "週3でジムに行く", status: .todo, createdBy: .manager)]
             ),
             vision: vision,
-            now: .preview
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
         )
     }
 }
@@ -147,7 +150,12 @@ private extension HomeView {
 #Preview("見届ける人のビジョンの期限切れ") {
     NavigationStack {
         let vision = Vision.preview(status: .active, deadline: .preview(daysLater: -1), createdAt: .preview(daysLater: -30))
-        HomeView(store: .preview(role: .manager, visions: [vision]), vision: vision, now: .preview)
+        HomeView(
+            store: .preview(role: .manager, visions: [vision]),
+            vision: vision,
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
+        )
     }
 }
 
@@ -188,7 +196,8 @@ private extension HomeView {
                 ]
             ),
             vision: vision,
-            now: .preview
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
         )
     }
 }
@@ -203,7 +212,8 @@ private extension HomeView {
                 tasks: [.preview(visionID: vision.id, title: "週3でジムに行く", status: .reported)]
             ),
             vision: vision,
-            now: .preview
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
         )
     }
 }

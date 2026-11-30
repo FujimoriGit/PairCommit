@@ -11,6 +11,7 @@ import SwiftUI
 struct PartnershipHistoryView: View {
     let state: PartnershipState
     let role: Role
+    let linkPreviewing: any LinkPreviewing
 
     var body: some View {
         Screen(role: role) {
@@ -38,7 +39,10 @@ private extension PartnershipHistoryView {
                         vision: closed.vision,
                         outcome: closed.outcome,
                         tasks: state.tasks(for: closed.id),
-                        role: role
+                        notes: state.history(on: .vision(closed.id)),
+                        pairing: state.pairing,
+                        role: role,
+                        linkPreviewing: linkPreviewing
                     )
                 } label: {
                     row(closed)
@@ -81,12 +85,12 @@ private extension PartnershipHistoryView {
                 status: .abandoned,
                 createdAt: .preview(daysLater: -160)
             )
-        ]), role: .manager)
+        ]), role: .manager, linkPreviewing: OfflineLinkPreviews())
     }
 }
 
 #Preview("記録なし") {
     NavigationStack {
-        PartnershipHistoryView(state: PartnershipState(), role: .manager)
+        PartnershipHistoryView(state: PartnershipState(), role: .manager, linkPreviewing: OfflineLinkPreviews())
     }
 }

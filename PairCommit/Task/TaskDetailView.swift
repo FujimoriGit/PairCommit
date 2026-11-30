@@ -68,7 +68,7 @@ private extension TaskDetailView {
             }
             TaskDetailText(task: task)
             if let feedback = store.state.feedback(on: .task(task.id)) {
-                FeedbackBox(feedback: feedback)
+                FeedbackBox(judgment: feedback.judgment, text: feedback.body)
             }
             progress(of: task)
             switch store.role {
