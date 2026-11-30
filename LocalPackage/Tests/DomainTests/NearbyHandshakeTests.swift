@@ -5,7 +5,7 @@
 //  Created by Daiki Fujimori on 2026/11/30
 //
 
-import Domain
+@testable import Domain
 import Foundation
 import Testing
 
