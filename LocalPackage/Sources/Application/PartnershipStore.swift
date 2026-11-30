@@ -129,7 +129,7 @@ public final class PartnershipStore {
     /// 開いて見た対象を、まだ見ていない更新から外す。
     public func see(_ subjects: Set<Note.Subject>) async {
         guard subjects.contains(where: { unseen.count(on: $0) > 0 }) else { return }
-        unseen = unseen.seeing(subjects).keeping(in: state)
+        unseen = unseen.seeing(subjects, in: state)
         await announcement.leave(unseen)
     }
 }
@@ -152,28 +152,33 @@ private extension PartnershipStore {
             return .rejected(error)
         }
         state = next
+        let failure: SyncFailure?
         do throws(SyncFailure) {
             try await synchronizer.save(next, replacing: base)
+            failure = nil
+        } catch {
+            failure = error
+        }
+        switch Settlement(failure: failure, attempts: remaining) {
+        case .saved:
             await receive(next, since: base)
             return nil
-        } catch {
-            switch error {
-            case .outdated(let latest) where remaining > 1:
-                await receive(latest, since: base)
-                return await apply(transform, to: latest, remaining: remaining - 1)
-            case .outdated(let latest):
-                state = latest
-                await receive(latest, since: base)
-            case .unavailable:
-                state = base
-            }
-            return .notSynchronized(error)
+        case .retrying(let latest):
+            await receive(latest, since: base)
+            return await apply(transform, to: latest, remaining: remaining - 1)
+        case .outdated(let latest):
+            state = latest
+            await receive(latest, since: base)
+            return .notSynchronized(.outdated(latest: latest))
+        case .unavailable:
+            state = base
+            return .notSynchronized(.unavailable)
         }
     }
 
     func receive(_ received: PartnershipState, since known: PartnershipState?) async {
-        let actions = known.map { received.partnerActions(since: $0, for: role) } ?? []
-        unseen = unseen.adding(actions).keeping(in: received)
+        let actions = received.partnerActions(since: known, for: role)
+        unseen = unseen.adding(actions, in: received)
         await announcement.announce(actions, in: received)
         // 通知を届けている間に、開いて見た対象が外れていることがある。
         await announcement.leave(unseen)
