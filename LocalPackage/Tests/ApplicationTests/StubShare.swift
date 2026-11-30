@@ -10,12 +10,10 @@ import Domain
 struct StubShare: PairedShare {
     let isOwner: Bool
     let stored: any PartnershipSyncing
-    let partnerJoined: Bool
 
-    init(isOwner: Bool, synchronizer: any PartnershipSyncing = InMemorySynchronizer(), partnerJoined: Bool = true) {
+    init(isOwner: Bool, synchronizer: any PartnershipSyncing = InMemorySynchronizer()) {
         self.isOwner = isOwner
         stored = synchronizer
-        self.partnerJoined = partnerJoined
     }
 
     func synchronizer() -> any PartnershipSyncing {
@@ -25,7 +23,7 @@ struct StubShare: PairedShare {
     func save() {}
 
     func hasPartnerJoined() async throws(PairingFailure) -> Bool {
-        partnerJoined
+        true
     }
 
     func end() async throws(PairingFailure) {}

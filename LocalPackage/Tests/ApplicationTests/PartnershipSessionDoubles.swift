@@ -16,7 +16,7 @@ extension PartnershipSession {
         joined: (any PairedShare)? = nil,
         nudges: any NudgeNotifying = SilentNudges(),
         announcement: PartnerActionAnnouncement = .quiet,
-        failures: RecordedFailures = .init()
+        failures: IgnoredFailures = .init()
     ) -> PartnershipSession {
         .init(
             sharing: StubSharing(saved: saved, remaining: remaining),

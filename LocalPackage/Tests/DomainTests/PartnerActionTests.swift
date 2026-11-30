@@ -31,6 +31,16 @@ struct PartnerActionTests {
         #expect(actions.isEmpty)
     }
 
+    @Test("この端末でペアを使い始めるときは、それまでに相手が行った操作は知らされない")
+    func actionsBeforeTheDeviceStartsUsingThePairAreNotTold() throws {
+        let (before, taskID) = try PartnershipState().activeVisionWithTask()
+        let after = try before.reportingTask(taskID, by: .player)
+
+        let actions = after.partnerActions(since: nil, for: .manager)
+
+        #expect(actions.isEmpty)
+    }
+
     @Test("挑む人がビジョンを提出すると、見届ける人に提出が知らされる")
     func submittedVisionIsToldToTheManager() throws {
         let before = PartnershipState()
