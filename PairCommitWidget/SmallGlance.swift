@@ -23,8 +23,7 @@ struct SmallGlance: View {
             } else {
                 GlanceMessage(
                     text: String(localized: .widgetNoActiveVision),
-                    heading: String(localized: .widgetActiveVision),
-                    role: .player
+                    heading: .init(title: String(localized: .widgetActiveVision), role: .player)
                 )
             }
         }

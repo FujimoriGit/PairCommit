@@ -21,23 +21,20 @@ struct GlanceView: View {
         case .glance(let glance):
             SmallGlance(glance: glance, date: entry.date)
         case .unpaired:
-            GlanceMessage(text: String(localized: .widgetUnpaired))
+            GlanceMessage(text: String(localized: .widgetUnpaired), heading: nil)
         case .unreadable:
-            GlanceMessage(text: String(localized: .widgetUnreadable))
+            GlanceMessage(text: String(localized: .widgetUnreadable), heading: nil)
         }
     }
 }
 
 struct GlanceMessage: View {
     let text: String
-    var heading: String?
-    var role: Role?
+    let heading: GlanceHeading?
 
     var body: some View {
         VStack(alignment: .leading) {
-            if let heading, let role {
-                GlanceHeading(title: heading, role: role)
-            }
+            heading
             Spacer(minLength: 0)
             Text(text)
                 .font(.subheadline)

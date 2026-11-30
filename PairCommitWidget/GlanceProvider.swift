@@ -22,6 +22,15 @@ struct GlanceEntry: TimelineEntry {
     let content: Content
 }
 
+extension GlanceEntry.Content {
+    var glance: Glance? {
+        switch self {
+        case .glance(let glance): glance
+        case .unpaired, .unreadable: nil
+        }
+    }
+}
+
 struct GlanceProvider: TimelineProvider {
     func placeholder(in context: Context) -> GlanceEntry {
         .init(
@@ -34,18 +43,9 @@ struct GlanceProvider: TimelineProvider {
         completion(.init(date: .now, content: readContent()))
     }
 
-    // 残り日数は日付が変わるたびに、期限切れは期限を過ぎたときに変わる。アプリが書き直すまで読み直さないので、その時刻の分を先に並べる。期限ちょうどはまだ期限切れではない。
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
-        let now = Date.now
         let content = readContent()
-        let calendar = Calendar.current
-        let midnights = (1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: now)) }
-        let overdue: Date? = if case .glance(let glance) = content {
-            glance.activeVision?.vision.deadline?.addingTimeInterval(1)
-        } else {
-            nil
-        }
-        let dates = ([now] + midnights + [overdue].compactMap { $0 }.filter { $0 > now }).sorted()
+        let dates = Glance.refreshDates(showing: content.glance, after: .now, in: .current)
         completion(Timeline(entries: dates.map { GlanceEntry(date: $0, content: content) }, policy: .atEnd))
     }
 }

@@ -51,6 +51,14 @@ public struct Glance: Sendable, Equatable, Codable {
             return playerActivity.filter { calendar.isDate($0, inSameDayAs: day) }.count
         }
     }
+
+    /// 出すものが時刻だけで変わるところで、出し直す時刻。`now` から古い順に並ぶ。
+    public static func refreshDates(showing glance: Self?, after now: Date, in calendar: Calendar) -> [Date] {
+        let today = calendar.startOfDay(for: now)
+        let midnights = (1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let overdue = [glance?.activeVision?.vision.overdueStart].compactMap { $0 }.filter { $0 > now }
+        return ([now] + midnights + overdue).sorted()
+    }
 }
 
 extension PartnershipState {

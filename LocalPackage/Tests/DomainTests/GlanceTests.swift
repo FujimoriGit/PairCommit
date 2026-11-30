@@ -98,6 +98,33 @@ struct GlanceTests {
 
         #expect(state.playerActivity == [Self.day(0)])
     }
+
+    @Test("日付が変わるたびに、挑む人のウィジェットに出る進行中のビジョンの残り日数が1日ずつ減る")
+    func remainingDaysOnTheWidgetDropAsEachDayBegins() throws {
+        let glance = try #require(Self.activeVision(deadline: Self.day(10)).glance(for: .player))
+        let vision = try #require(glance.activeVision?.vision)
+
+        let dates = Glance.refreshDates(showing: glance, after: Self.day(0, hoursLater: 9), in: Self.utc)
+
+        #expect(
+            dates.filter { $0 < Self.day(3) }.map { vision.countdown(at: $0, in: Self.utc) }
+                == [.days(10, until: Self.day(10)), .days(9, until: Self.day(10)), .days(8, until: Self.day(10))]
+        )
+    }
+
+    @Test("期限を過ぎると、その日のうちに、挑む人のウィジェットに出る進行中のビジョンが期限切れになる")
+    func visionOnTheWidgetBecomesOverdueOnTheDayItsDeadlinePasses() throws {
+        let deadline = Self.day(0, hoursLater: 15)
+        let glance = try #require(Self.activeVision(deadline: deadline).glance(for: .player))
+        let vision = try #require(glance.activeVision?.vision)
+
+        let dates = Glance.refreshDates(showing: glance, after: Self.day(0, hoursLater: 9), in: Self.utc)
+
+        #expect(
+            dates.filter { $0 < Self.day(1) }.map { vision.countdown(at: $0, in: Self.utc) }
+                == [.days(0, until: deadline), .overdue(deadline)]
+        )
+    }
 }
 
 // MARK: - Private
@@ -111,6 +138,15 @@ private extension GlanceTests {
 
     static func paired() throws -> PartnershipState {
         try PartnershipState().establishingPairing(ownerRole: .manager)
+    }
+
+    static func activeVision(deadline: Date) throws -> PartnershipState {
+        let drafted = try paired().draftingVision(
+            .init(statement: "s", doneCriteria: "c", deadline: deadline, why: nil), by: .player, now: day(0)
+        )
+        return try drafted.state
+            .proposingVision(drafted.visionID, by: .player, now: day(0))
+            .approvingVision(drafted.visionID, by: .manager, now: day(0))
     }
 
     static func day(_ offset: Int, hoursLater hours: Int = 0) -> Date {

@@ -42,6 +42,7 @@ public final class PartnershipSession {
     private let failures: any FailureRecording
     private let nudgeMessage: @Sendable (Nudge, PartnershipState) -> String
     private var connection: Connection
+    private var keptGlance = KeptGlance.unknown
 
     public init(
         sharing: any PartnershipSharing,
@@ -194,7 +195,7 @@ public final class PartnershipSession {
             await returnToRolePicker(with: .partnershipEnded)
             return
         }
-        glances.keep(state.glance(for: store.role))
+        keepGlance(state.glance(for: store.role))
         let message = nudgeMessage
         await nudges.post(for: store.role, in: state) { message($0, state) }
     }
@@ -292,12 +293,18 @@ private extension PartnershipSession {
         }
     }
 
+    func keepGlance(_ glance: Glance?) {
+        guard let kept = keptGlance.keeping(glance) else { return }
+        keptGlance = kept
+        glances.keep(glance)
+    }
+
     func returnToRolePicker(with interruption: Interruption?) async {
         if let interruption {
             failures.record(interruption, during: "returnToRolePicker")
         }
         await nudges.withdrawAll()
-        glances.keep(nil)
+        keepGlance(nil)
         await announcement.clear()
         sharing.clearSavedShare()
         remote.reset()

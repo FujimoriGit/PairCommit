@@ -90,13 +90,11 @@ final class PairCommitDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
-        let reception = PartnerChangeReception(
-            nudges: notifications,
-            glances: SavedGlance(),
-            nudgeMessage: { $0.message(in: $1) }
-        )
         do throws(SyncFailure) {
-            let received = try await reception.receive(in: session, isActive: application.applicationState == .active)
+            let received = try await PartnerChangeReception().receive(
+                in: session,
+                isActive: application.applicationState == .active
+            )
             return received ? .newData : .noData
         } catch {
             return .failed

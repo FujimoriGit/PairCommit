@@ -38,4 +38,8 @@ extension Vision {
     func isOverdue(at now: Date) -> Bool {
         deadline.map { $0 < now } ?? false
     }
+
+    var overdueStart: Date? {
+        deadline?.addingTimeInterval(1)
+    }
 }
