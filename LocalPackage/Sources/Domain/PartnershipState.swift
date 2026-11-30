@@ -67,6 +67,13 @@ public struct PartnershipState: Sendable, Codable, Equatable {
         notes(on: subject).filter { feedbackJudgment(of: $0) == nil }
     }
 
+    /// 承認・差し戻しに添えた言葉も含めて、書いた順に並べた書き込み。
+    public func history(on subject: Note.Subject) -> [Note.Entry] {
+        notes(on: subject).map { note in
+            .init(note: note, judgment: feedbackJudgment(of: note))
+        }
+    }
+
     /// 見届ける人が、いま効いている承認・差し戻しに添えた言葉。
     /// 差し戻しの理由は、相手が出し直したあとも、次に判断するまで残る。
     public func feedback(on subject: Note.Subject) -> Note.Feedback? {

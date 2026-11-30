@@ -13,11 +13,12 @@ struct ActiveVisionView: View {
     let store: PartnershipStore
     let vision: Vision
     let now: Date
+    let linkPreviewing: any LinkPreviewing
 
     @State private var outcome: Vision.Outcome?
 
     var body: some View {
-        Screen(role: store.role) {
+        Screen(role: store.role, jumpsToLatest: true) {
             Text(vision.statement)
                 .font(.system(.title2, design: .rounded, weight: .bold))
                 .padding(.horizontal, 4)
@@ -25,9 +26,19 @@ struct ActiveVisionView: View {
             if store.role == .manager {
                 judgement
             }
+            NoteTimeline(
+                notes: store.state.exchange(on: .vision(vision.id)),
+                pairing: store.state.pairing,
+                role: store.role,
+                linkPreviewing: linkPreviewing
+            )
+        }
+        .safeAreaInset(edge: .bottom) {
+            NoteComposer(store: store, subject: .vision(vision.id))
         }
         .navigationTitle(.commonVision)
         .navigationBarTitleDisplayMode(.inline)
+        .animation(.default, value: store.state.notes)
         .task(id: store.unseen.count(on: .vision(vision.id))) { await store.see([.vision(vision.id)]) }
         .confirmationDialog(
             .managerTaskCloseVisionConfirmationTitle,
@@ -135,7 +146,8 @@ private extension ActiveVisionView {
                 ]
             ),
             vision: vision,
-            now: .preview
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
         )
     }
 }
@@ -143,6 +155,30 @@ private extension ActiveVisionView {
 #Preview("挑む人のビジョンの詳細") {
     let vision = Vision.preview(status: .active)
     NavigationStack {
-        ActiveVisionView(store: .preview(role: .player, visions: [vision]), vision: vision, now: .preview)
+        ActiveVisionView(
+            store: .preview(role: .player, visions: [vision]),
+            vision: vision,
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
+        )
+    }
+}
+
+#Preview("進行中のビジョンのやりとり") {
+    let vision = Vision.preview(status: .active)
+    NavigationStack {
+        ActiveVisionView(
+            store: .preview(
+                role: .player,
+                visions: [vision],
+                notes: [
+                    .preview(on: .vision(vision.id), kind: .report, author: .player, number: 1, body: "最初の1か月で3kg減った"),
+                    .preview(on: .vision(vision.id), kind: .reminder, author: .manager, number: 2, body: "この調子。来月は筋トレも足そう")
+                ]
+            ),
+            vision: vision,
+            now: .preview,
+            linkPreviewing: OfflineLinkPreviews()
+        )
     }
 }

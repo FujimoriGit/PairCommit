@@ -27,6 +27,17 @@ public struct Note: Identifiable, Sendable, Equatable {
         public let body: String
     }
 
+    /// 書いた順に並べた書き込みの1件。
+    public struct Entry: Identifiable, Sendable {
+        public let note: Note
+        /// 見届ける人が承認・差し戻しに添えた言葉なら、どちらの判断に添えたか。
+        public let judgment: Judgment?
+
+        public var id: UUID {
+            note.id
+        }
+    }
+
     public enum Subject: Hashable, Sendable, Codable {
         case vision(Vision.ID)
         case task(TaskItem.ID)

@@ -123,7 +123,7 @@ private extension PartnershipTabs {
             }
         case .history:
             NavigationStack {
-                PartnershipHistoryView(state: store.state, role: store.role)
+                PartnershipHistoryView(state: store.state, role: store.role, linkPreviewing: linkPreviewing)
                     .refreshable { await refresh() }
                     .simultaneousGesture(tabSwipe, including: mask)
                     .task(id: unseenCount(on: .history)) { await store.see(unseenSubjects(on: .history)) }
@@ -141,7 +141,7 @@ private extension PartnershipTabs {
         switch (store.role, store.state.activeVision) {
         case (_, .some(let vision)):
             TimelineView(.everyMinute) { context in
-                HomeView(store: store, vision: vision, now: context.date)
+                HomeView(store: store, vision: vision, now: context.date, linkPreviewing: linkPreviewing)
             }
         case (.manager, .none):
             ManagerVisionView(store: store)
@@ -197,7 +197,7 @@ private extension PartnershipTabs {
             TaskDetailView(store: store, taskID: id, now: now, linkPreviewing: linkPreviewing)
         case .activeVision(let id):
             if let vision = store.state.activeVision, vision.id == id {
-                ActiveVisionView(store: store, vision: vision, now: now)
+                ActiveVisionView(store: store, vision: vision, now: now, linkPreviewing: linkPreviewing)
             }
         case .closedVision(let id):
             if let closed = store.state.closedVisions.first(where: { $0.id == id }) {
@@ -205,7 +205,10 @@ private extension PartnershipTabs {
                     vision: closed.vision,
                     outcome: closed.outcome,
                     tasks: store.state.tasks(for: id),
-                    role: store.role
+                    notes: store.state.history(on: .vision(id)),
+                    pairing: store.state.pairing,
+                    role: store.role,
+                    linkPreviewing: linkPreviewing
                 )
             }
         }

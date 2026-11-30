@@ -23,7 +23,7 @@ struct VisionDetail: View {
             Text(vision.statement)
                 .font(.system(.title3, design: .rounded, weight: .bold))
             if let feedback {
-                FeedbackBox(feedback: feedback)
+                FeedbackBox(judgment: feedback.judgment, text: feedback.body)
             }
             field(String(localized: .commonDoneCriteria), vision.doneCriteria)
             if let why = vision.why {
