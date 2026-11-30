@@ -22,7 +22,8 @@ enum PartnershipRootRecord {
             visions: state.visions,
             tasks: state.tasks,
             notes: notes,
-            lastNoteNumber: (record[Key.lastNoteNumber] as? Int) ?? 0
+            lastNoteNumber: (record[Key.lastNoteNumber] as? Int) ?? 0,
+            playerActivity: state.playerActivity ?? []
         )
     }
 
@@ -34,7 +35,8 @@ enum PartnershipRootRecord {
         let unnamed = StoredState(
             pairing: state.pairing.map { naming($0, manager: nil, player: nil) },
             visions: state.visions,
-            tasks: state.tasks
+            tasks: state.tasks,
+            playerActivity: state.playerActivity
         )
         record[Key.state] = try JSONEncoder().encode(unnamed)
         record[Key.managerName] = state.pairing?.managerName
@@ -51,6 +53,7 @@ private extension PartnershipRootRecord {
         let pairing: Pairing?
         let visions: [Vision]
         let tasks: [TaskItem]
+        let playerActivity: [Date]?
     }
 
     enum Key {

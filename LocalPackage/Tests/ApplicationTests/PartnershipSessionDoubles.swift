@@ -15,6 +15,7 @@ extension PartnershipSession {
         remaining: (any PairedShare)? = nil,
         joined: (any PairedShare)? = nil,
         nudges: any NudgeNotifying = SilentNudges(),
+        glances: any GlanceKeeping = SilentGlances(),
         announcement: PartnerActionAnnouncement = .quiet,
         failures: IgnoredFailures = .init()
     ) -> PartnershipSession {
@@ -22,6 +23,7 @@ extension PartnershipSession {
             sharing: StubSharing(saved: saved, remaining: remaining),
             inviting: IdleInviting(joined: joined),
             nudges: nudges,
+            glances: glances,
             announcement: announcement,
             failures: failures,
             nudgeMessage: { _, _ in "" },
@@ -112,4 +114,8 @@ final class SilentChannel: NearbyChannel {
     func stop() {}
 
     func send(_ text: String) throws(PairingFailure) {}
+}
+
+struct SilentGlances: GlanceKeeping {
+    func keep(_ glance: Glance?) {}
 }

@@ -15,19 +15,23 @@ public struct PartnershipState: Sendable, Codable, Equatable {
     public let notes: [Note]
     /// 最後に書かれた書き込みの番号。まだ無ければ 0。
     public let lastNoteNumber: Int
+    /// 挑む人がタスクを起案した・完了を報告した・書き込んだ時刻。直近8日の分だけ残る。
+    public let playerActivity: [Date]
 
     public init(
         pairing: Pairing? = nil,
         visions: [Vision] = [],
         tasks: [TaskItem] = [],
         notes: [Note] = [],
-        lastNoteNumber: Int = 0
+        lastNoteNumber: Int = 0,
+        playerActivity: [Date] = []
     ) {
         self.pairing = pairing
         self.visions = visions
         self.tasks = tasks
         self.notes = notes.sorted { $0.number < $1.number }
         self.lastNoteNumber = lastNoteNumber
+        self.playerActivity = playerActivity
     }
 
     // 書き込みを持つ前の版が残した状態も読めるよう、無い項目は空として読む
@@ -38,7 +42,8 @@ public struct PartnershipState: Sendable, Codable, Equatable {
             visions: try container.decode([Vision].self, forKey: .visions),
             tasks: try container.decode([TaskItem].self, forKey: .tasks),
             notes: try container.decodeIfPresent([Note].self, forKey: .notes) ?? [],
-            lastNoteNumber: try container.decodeIfPresent(Int.self, forKey: .lastNoteNumber) ?? 0
+            lastNoteNumber: try container.decodeIfPresent(Int.self, forKey: .lastNoteNumber) ?? 0,
+            playerActivity: try container.decodeIfPresent([Date].self, forKey: .playerActivity) ?? []
         )
     }
 
@@ -110,7 +115,8 @@ extension PartnershipState {
             visions: visions,
             tasks: tasks,
             notes: notes,
-            lastNoteNumber: lastNoteNumber
+            lastNoteNumber: lastNoteNumber,
+            playerActivity: playerActivity
         )
     }
 
@@ -123,7 +129,8 @@ extension PartnershipState {
             visions: visions,
             tasks: tasks,
             notes: notes,
-            lastNoteNumber: lastNoteNumber
+            lastNoteNumber: lastNoteNumber,
+            playerActivity: playerActivity
         )
     }
 }
@@ -256,7 +263,8 @@ extension PartnershipState {
             createdAt: now,
             statusChangedAt: now
         )
-        return (updating(tasks: tasks + [task]), task.id)
+        let created = updating(tasks: tasks + [task])
+        return (role == .player ? created.recordingPlayerActivity(at: now) : created, task.id)
     }
 
     public func adoptingTask(_ id: TaskItem.ID, by role: Role, now: Date = Date()) throws(TaskAdoptionError) -> Self {
@@ -271,7 +279,7 @@ extension PartnershipState {
         guard role == .player else { throw .notPlayer }
         guard let task = self.task(id) else { throw .taskNotFound }
         guard task.status == .todo else { throw .notTodo }
-        return replacing(task.with(status: .reported, at: now))
+        return replacing(task.with(status: .reported, at: now)).recordingPlayerActivity(at: now)
     }
 
     /// `feedback` が空白だけなら、フィードバックは残さない。
@@ -364,7 +372,8 @@ extension PartnershipState {
         case .player: .report
         case .manager: .reminder
         }
-        return appendingNote(body, kind: kind, on: subject, by: role, id: id, now: now)
+        let written = appendingNote(body, kind: kind, on: subject, by: role, id: id, now: now)
+        return role == .player ? written.recordingPlayerActivity(at: now) : written
     }
 }
 
@@ -569,14 +578,16 @@ private extension PartnershipState {
         visions: [Vision]? = nil,
         tasks: [TaskItem]? = nil,
         notes: [Note]? = nil,
-        lastNoteNumber: Int? = nil
+        lastNoteNumber: Int? = nil,
+        playerActivity: [Date]? = nil
     ) -> Self {
         .init(
             pairing: pairing,
             visions: visions ?? self.visions,
             tasks: tasks ?? self.tasks,
             notes: notes ?? self.notes,
-            lastNoteNumber: lastNoteNumber ?? self.lastNoteNumber
+            lastNoteNumber: lastNoteNumber ?? self.lastNoteNumber,
+            playerActivity: playerActivity ?? self.playerActivity
         )
     }
 
@@ -598,6 +609,12 @@ private extension PartnershipState {
             writtenAt: now
         )
         return updating(notes: notes + [note], lastNoteNumber: note.number)
+    }
+
+    // 数えるのは直近7日の0時からなので、夏時間で1日が長い日があっても足りるよう8日前まで残す
+    func recordingPlayerActivity(at now: Date) -> Self {
+        let cutoff = now.addingTimeInterval(-8 * 24 * 60 * 60)
+        return updating(playerActivity: playerActivity.filter { $0 > cutoff } + [now])
     }
 
     func vision(_ id: Vision.ID) -> Vision? {

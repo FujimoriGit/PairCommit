@@ -10,18 +10,9 @@ import Foundation
 
 /// 相手の変更を知らせるプッシュを受けたときに、状態を取り直して通知する。
 public struct PartnerChangeReception: Sendable {
-    private let nudges: any NudgeNotifying
-    private let nudgeMessage: @Sendable (Nudge, PartnershipState) -> String
+    public init() {}
 
-    public init(
-        nudges: any NudgeNotifying,
-        nudgeMessage: @escaping @Sendable (Nudge, PartnershipState) -> String
-    ) {
-        self.nudges = nudges
-        self.nudgeMessage = nudgeMessage
-    }
-
-    /// 状態を取り直し、相手がこの端末の役割に向けて行った操作を通知する。前面にいなければ、催促も通知する。
+    /// 状態を取り直し、相手がこの端末の役割に向けて行った操作を通知する。前面にいなければ、催促の通知と相手が待っていることの表示も揃え、ペアが終わっていれば役割の選択に戻る。
     /// まだペアにつないでいなければ、つないでから取り直す。前面にいれば、つなぐときに通知の許可を求める。
     /// ペアを組んでいなければ何もせず false を返す。
     @MainActor
@@ -29,8 +20,7 @@ public struct PartnerChangeReception: Sendable {
         guard let store = try await session.connectedStore(requestingPermission: isActive) else { return false }
         try await store.refresh()
         guard !isActive else { return true }
-        let state = store.state
-        await nudges.post(for: store.role, in: state) { nudgeMessage($0, state) }
+        await session.followStateChange()
         return true
     }
 }

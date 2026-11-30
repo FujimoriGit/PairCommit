@@ -116,7 +116,7 @@ private extension PartnerChangeReceptionTests {
     }
 
     static func reception() -> PartnerChangeReception {
-        .init(nudges: SilentNudges(), nudgeMessage: { _, _ in "催促" })
+        .init()
     }
 }
 
