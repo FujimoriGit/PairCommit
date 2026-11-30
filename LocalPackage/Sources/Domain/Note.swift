@@ -100,7 +100,6 @@ extension Note: Codable {
             try container.encode(KindName.reminder, forKey: .kind)
         case .feedback(let judgment):
             try container.encode(KindName.feedback, forKey: .kind)
-            // 前の版のアプリは、知らない判断の値を読むと取り直しがまるごと失敗する。取り消しは別の項目に置き、前の版では判断の分からないフィードバックとして読ませる。
             switch judgment {
             case .cancelled: try container.encode(true, forKey: .cancels)
             case .approved, .returned, nil: try container.encodeIfPresent(judgment, forKey: .judgment)
