@@ -17,7 +17,7 @@ extension PartnershipSession {
         nudges: any NudgeNotifying = SilentNudges(),
         glances: any GlanceKeeping = SilentGlances(),
         announcement: PartnerActionAnnouncement = .quiet,
-        failures: RecordedFailures = .init()
+        failures: IgnoredFailures = .init()
     ) -> PartnershipSession {
         .init(
             sharing: StubSharing(saved: saved, remaining: remaining),

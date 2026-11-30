@@ -21,12 +21,7 @@ public final class PartnershipSession {
         case paired(PartnershipStore)
     }
 
-    /// 役割の選択に戻った理由。
-    public enum Interruption: Error, Equatable, Sendable {
-        case partnershipEnded
-        case pairingResultMissing
-        case partnerSetupMissing
-    }
+    public typealias Interruption = PairingInterruption
 
     public enum LinkRefusal: Error, Equatable {
         case alreadyPaired
@@ -66,7 +61,7 @@ public final class PartnershipSession {
         self.nudgeMessage = nudgeMessage
         nearby = NearbyPairing(sharing: sharing, failures: failures, makeChannel: makeNearbyChannel)
         remote = RemotePairing(inviting: inviting, failures: failures)
-        connection = sharing.savedShare().map { .connecting($0, isResumed: true, failure: nil) } ?? .unpaired(nil)
+        connection = sharing.savedShare().map { .connecting($0, origin: .resumed, failure: nil) } ?? .unpaired(nil)
     }
 
     public var stage: Stage {
@@ -93,8 +88,8 @@ public final class PartnershipSession {
         case .unpaired: return nil
         case .paired(_, let store): return store
         case .starting(_, _, let starting): await starting.value
-        case .connecting(let share, let isResumed, _):
-            await connect(to: share, isResumed: isResumed, requestingPermission: requestingPermission)
+        case .connecting(let share, let origin, _):
+            await connect(to: share, origin: origin, requestingPermission: requestingPermission)
         }
         switch connection {
         case .paired(_, let store): return store
@@ -116,18 +111,18 @@ public final class PartnershipSession {
         }
         guard let remaining = found, isChoosingRole else { return }
         remaining.save()
-        connection = .connecting(remaining, isResumed: true, failure: nil)
+        connection = .connecting(remaining, origin: .resumed, failure: nil)
     }
 
     /// つなぐ段階に入ったペアにつなぐ。つなげずに失敗しているときは何もしない。
     public func connect() async {
-        guard case .connecting(let share, let isResumed, nil) = connection else { return }
-        await connect(to: share, isResumed: isResumed)
+        guard case .connecting(let share, let origin, nil) = connection else { return }
+        await connect(to: share, origin: origin)
     }
 
     public func retryConnecting() async {
-        guard case .connecting(let share, let isResumed, .some(_)) = connection else { return }
-        await connect(to: share, isResumed: isResumed)
+        guard case .connecting(let share, let origin, .some(_)) = connection else { return }
+        await connect(to: share, origin: origin)
     }
 
     /// 前のペアへのつなぎ直しをやめ、役割の選択に戻る。
@@ -148,7 +143,7 @@ public final class PartnershipSession {
             return
         }
         share.save()
-        await connect(to: share, isResumed: false)
+        await connect(to: share, origin: .newlyPaired)
     }
 
     public func invite(ownerRole: Role) {
@@ -181,7 +176,7 @@ public final class PartnershipSession {
             return
         }
         share.save()
-        connection = .connecting(share, isResumed: false, failure: nil)
+        connection = .connecting(share, origin: .newlyPaired, failure: nil)
         remote.reset()
     }
 
@@ -247,8 +242,8 @@ extension PartnershipSession.Stage: Equatable {
 private extension PartnershipSession {
     enum Connection {
         case unpaired(Interruption?)
-        case connecting(any PairedShare, isResumed: Bool, failure: SyncFailure?)
-        case starting(any PairedShare, isResumed: Bool, Task<Void, Never>)
+        case connecting(any PairedShare, origin: PairOrigin, failure: SyncFailure?)
+        case starting(any PairedShare, origin: PairOrigin, Task<Void, Never>)
         case paired(any PairedShare, PartnershipStore)
     }
 
@@ -262,30 +257,34 @@ private extension PartnershipSession {
         chosenRole = nil
     }
 
-    func connect(to share: any PairedShare, isResumed: Bool, requestingPermission: Bool = true) async {
-        let starting = Task { await start(share, isResumed: isResumed, requestingPermission: requestingPermission) }
-        connection = .starting(share, isResumed: isResumed, starting)
+    func connect(to share: any PairedShare, origin: PairOrigin, requestingPermission: Bool = true) async {
+        let starting = Task { await start(share, origin: origin, requestingPermission: requestingPermission) }
+        connection = .starting(share, origin: origin, starting)
         await starting.value
     }
 
-    func start(_ share: any PairedShare, isResumed: Bool, requestingPermission: Bool) async {
+    func start(_ share: any PairedShare, origin: PairOrigin, requestingPermission: Bool) async {
         let started: PartnershipStore?
         do throws(SyncFailure) {
             started = try await PartnershipStore(starting: share, failures: failures, announcement: announcement)
         } catch {
-            connection = .connecting(share, isResumed: isResumed, failure: error)
+            connection = .connecting(share, origin: origin, failure: error)
             nearby.reset()
             return
         }
         guard let started else {
-            await returnToRolePicker(with: isResumed ? .partnershipEnded : .partnerSetupMissing)
+            await returnToRolePicker(with: origin.interruptionWithoutPair)
             return
         }
+        await use(started, on: share, origin: origin, requestingPermission: requestingPermission)
+    }
+
+    func use(_ store: PartnershipStore, on share: any PairedShare, origin: PairOrigin, requestingPermission: Bool) async {
         if requestingPermission {
             await nudges.requestPermission()
         }
-        connection = .paired(share, started)
-        guard !isResumed else { return }
+        connection = .paired(share, store)
+        guard origin.endsOtherPairs else { return }
         do throws(PairingFailure) {
             try await share.endOtherPairs()
         } catch {

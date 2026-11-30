@@ -417,9 +417,10 @@ extension PartnershipState {
 // MARK: - 相手の操作
 
 extension PartnershipState {
-    /// `previous` からこの状態までに、相手が `role` に向けて行った操作。別のペアの状態と比べたときは空。
-    public func partnerActions(since previous: Self, for role: Role) -> [PartnerAction] {
-        guard pairing?.id == previous.pairing?.id else { return [] }
+    /// `previous` からこの状態までに、相手が `role` に向けて行った操作。
+    /// `previous` が無いとき（この端末でペアを使い始めるとき）と、別のペアの状態と比べたときは空。
+    public func partnerActions(since previous: Self?, for role: Role) -> [PartnerAction] {
+        guard let previous, pairing?.id == previous.pairing?.id else { return [] }
         let added = notes.filter { note in !previous.notes.contains { $0.id == note.id } }
         let visionActions = visions.compactMap { vision in
             action(

@@ -12,7 +12,8 @@ PairCommit ── 2人で使うコミットメントデバイス（アカウン�
 - **値型中心。** struct / enum を既定に。参照セマンティクスは「同一性・ライフサイクルを持つもの」（Store、セッション）だけに使う。
 - **Functional core, imperative shell。**
   - ドメインの操作は決定的な純粋関数に保つ。`Date()` / `UUID()` は既定値付き引数で注入し、テストから制御できるようにする。
-  - 副作用（I/O・通信・永続化）は端（同期層の実装・Store・UI）へ押し出す。ドメインの中で `Task {}` を起動したり通信したりしない。
+  - **判断はすべて Domain の純粋な関数にし、判断の結果を値で返す。** 手順の中の判断（どの状態と比べるか、保存の結果をどう扱うか、何を知らせるか）も含む。外界に何を頼むかも、その値に入れて返す。
+  - 副作用（I/O・通信・永続化）は端（同期層の実装・Store・UI）へ押し出す。ドメインの中で `Task {}` を起動したり通信したりしない。端は、外界から集めた値を判断の関数に渡し、返された値どおりに外界を呼ぶだけにする。端に書いてよい分岐は、返された値を外界の呼び出しに振り分けるものだけ。
 - **端の実装も、可変状態を持たずに書けないか先に試す。** I/O を担う型でも既定は struct と `let`。
   - **可変状態を足してよいのは、外部フレームワークの形がそれを強制するときだけ。** 強制されていると思ったら、そのフレームワークを使わない選択肢を先に検討する。結果をコールバックで配る API は受け皿の可変状態を要求するが、値を返す `async` 関数だけで同じことができるなら、その状態はまるごと不要になる。
   - **隔離先を変えることは、可変状態を減らしたことにならない。** `@MainActor` のクラスを actor に替えても、状態の数も共有のされ方も変わらない。しかも actor は `await` ごとに再入するので、中断をまたぐ不変条件は守られない。減らすべきは隔離の仕方ではなく状態そのもの。
@@ -31,8 +32,8 @@ PairCommit ── 2人で使うコミットメントデバイス（アカウン�
   - **中心は Domain。依存は内側にだけ向く。** Domain はアプリが何であるか（概念と規則）だけを知り、外界（iCloud・端末間の通信・端末への保存・OS・画面）を知らない。CloudKit・UIKit・SwiftUI のような Apple にしかないフレームワークを import しない（Foundation は使ってよい）。
   - **外界との約束は Domain が持つ。** 外界に頼むこと（保存・共有・通信など）は、Domain の言葉で protocol にし、その失敗の型と一緒に Domain に置く。クリーンアーキテクチャの図ではこの interface は Use Cases の円にあるが、このリポジトリでは Domain に置くと決めている。外界の実装は約束を満たす差し替え可能な部品で、約束の置き場所を決める側ではない。
   - **層ごとの役割と、見てよい相手。**
-    - `Domain`（Entities の円と、図では Use Cases の円にある外界との約束）: 概念・規則・外界との約束。何も見ない。不変条件（active な Vision は高々1個 / ロール権限 / 状態遷移）はすべて集約ルートで強制し、ほかの層に分散させない。
-    - `Application`（Use Cases の円。図では Application Business Rules）: Domain の約束を使って、利用者の手順を組み立てる。手順の決まりはここに置く。見てよいのは Domain だけ。アプリのターゲットのことではない。
+    - `Domain`（Entities の円と、図では Use Cases の円にある外界との約束）: 概念・規則・外界との約束と、手順の中の判断（何が届いたら次に何をするか）。何も見ない。不変条件（active な Vision は高々1個 / ロール権限 / 状態遷移）はすべて集約ルートで強制し、ほかの層に分散させない。
+    - `Application`（Use Cases の円。図では Application Business Rules）: Domain の約束を使って、利用者の手順を組み立てる。手順の中の判断は Domain の関数に書き、Application はその返り値どおりに外界を呼ぶ。見てよいのは Domain だけ。アプリのターゲットのことではない。
     - `Infrastructure`（外側の円。Interface Adapters と Frameworks & Drivers）: Domain の約束を外界の技術で満たす。見てよいのは Domain だけで、Application は見ない。
     - 画面（外側の円。Interface Adapters と Frameworks & Drivers）: Application を呼んで結果を表示する。手順の決まりを持たず、Infrastructure を見ない。
     - App（組み立て。Main コンポーネント）: Infrastructure の実装を作り、Application と画面に渡す。外側どうしを結び付けるのはここだけ。
@@ -42,7 +43,7 @@ PairCommit ── 2人で使うコミットメントデバイス（アカウン�
 
 ## コーディング規約
 
-規約のうち機械化できるものは **SwiftLint（SPMプラグイン、ビルドごとに実行）** が強制する。ルールの実体はリポジトリルートの `.swiftlint.yml` のみ（Packages 配下は `parent_config` で継承）。
+規約のうち機械化できるものは **SwiftLint（SPMプラグイン、ビルドごとに実行）** が強制する。ルールの実体はリポジトリルートの `.swiftlint.yml` のみ（Packages 配下は `parent_config` で継承）。例外は Application の関数の分岐の上限で、`LocalPackage/Sources/Application/.swiftlint.yml` が Application のファイルにだけ重ねる（ルートの設定では、上限をディレクトリごとに変えられない）。
 
 - **Swift のセマンティクスに沿って書く。**
   - Optional・エラーは握り潰さず型で表現する。force unwrap (`!`) は禁止（lint error）。
@@ -53,6 +54,7 @@ PairCommit ── 2人で使うコミットメントデバイス（アカウン�
   - `Sendable`・actor isolation・`@MainActor` を正しく付ける。データ競合を型で排除する。
   - UI に触れる状態・処理は `@MainActor`。非同期は `async/await`（コールバック地獄や生 `DispatchQueue` の濫用をしない）。デリゲート等のコールバック境界は `AsyncStream` で async/await の世界へ変換する。
   - 共有可変状態は actor かメインアクターに隔離する。
+  - **データ競合の検査を外す書き方と、ロックを使わない。** `@unchecked Sendable`・`nonisolated(unsafe)`・`@preconcurrency`・ロック（`NSLock`・`Mutex` など）は、実装でもテストでも lint が error にする。要りそうに見えたら、可変状態を共有している作りの方を直す。
 - **状態の監視は Observation を使う。**
   - `@Observable` を使う。`ObservableObject` / `@Published` は使わない。
   - View 側は `@State`（旧 `@StateObject` は使わない）。

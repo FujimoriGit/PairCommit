@@ -23,17 +23,14 @@ public struct UnseenUpdates: Hashable, Sendable, Codable {
         counts[subject] ?? 0
     }
 
-    public func adding(_ actions: [PartnerAction]) -> Self {
-        .init(counts: actions.reduce(into: counts) { $0[$1.subject, default: 0] += 1 })
+    /// `state` を受け取ったときに、`actions` を足す。`state` に残っていない対象（取り下げた起案など）の件数は外す。
+    public func adding(_ actions: [PartnerAction], in state: PartnershipState) -> Self {
+        .init(counts: actions.reduce(into: counts) { $0[$1.subject, default: 0] += 1 }).keeping(in: state)
     }
 
-    public func seeing(_ subjects: Set<Note.Subject>) -> Self {
-        .init(counts: counts.filter { !subjects.contains($0.key) })
-    }
-
-    /// `state` に残っていない対象（取り下げた起案など）の件数を外す。
-    public func keeping(in state: PartnershipState) -> Self {
-        .init(counts: counts.filter { state.contains($0.key) })
+    /// `subjects` を外す。`state` に残っていない対象の件数も外す。
+    public func seeing(_ subjects: Set<Note.Subject>, in state: PartnershipState) -> Self {
+        .init(counts: counts.filter { !subjects.contains($0.key) }).keeping(in: state)
     }
 
     public func subjects(in scope: Scope, of state: PartnershipState) -> Set<Note.Subject> {
@@ -55,6 +52,12 @@ extension UnseenUpdates {
 }
 
 // MARK: - Private
+
+private extension UnseenUpdates {
+    func keeping(in state: PartnershipState) -> Self {
+        .init(counts: counts.filter { state.contains($0.key) })
+    }
+}
 
 private extension PartnershipState {
     func contains(_ subject: Note.Subject) -> Bool {
