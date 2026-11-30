@@ -200,7 +200,7 @@ struct PartnershipStoreTests {
         }
 
         await second.send { state, role throws(TaskCancellationError) in
-            try state.cancellingTask(taskID, by: role)
+            try state.cancellingTask(taskID, feedback: "今回は見送る", by: role)
         }
 
         #expect(second.state == first.state)
@@ -264,7 +264,7 @@ struct PartnershipStoreTests {
 
         await #expect(throws: PartnershipFailure<TaskCancellationError>.rejected(.alreadyClosed)) {
             try await second.perform { state, role throws(TaskCancellationError) in
-                try state.cancellingTask(taskID, by: role)
+                try state.cancellingTask(taskID, feedback: "今回は見送る", by: role)
             }
         }
         #expect(second.state == first.state)

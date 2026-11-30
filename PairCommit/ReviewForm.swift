@@ -72,6 +72,15 @@ extension ReviewForm.Wording {
         )
     }
 
+    static var taskCancellation: Self {
+        .init(
+            title: .taskReviewCancelTitle,
+            placeholder: .taskReviewCancelPlaceholder,
+            submitLabel: .managerTaskCancelTask,
+            requiresFeedback: true
+        )
+    }
+
     static var visionSendingBack: Self {
         .init(
             title: .visionReviewSendBackTitle,
@@ -105,6 +114,10 @@ private extension ReviewForm {
 
 #Preview("完了報告の差し戻しフォーム") {
     ReviewForm(wording: .taskSendingBack, subject: "週3でジムに行く", role: .manager) { _ in nil }
+}
+
+#Preview("タスクの取り消しフォーム") {
+    ReviewForm(wording: .taskCancellation, subject: "週3でジムに行く", role: .manager) { _ in nil }
 }
 
 #Preview("ビジョンの差し戻しフォーム") {

@@ -143,13 +143,24 @@ struct PartnerActionTests {
 
         let actions = after.partnerActions(since: before, for: .player)
 
-        #expect(actions == [.taskCancelled(taskID)])
+        #expect(actions == [.taskCancelled(taskID, feedback: nil)])
+    }
+
+    @Test("見届ける人が理由を書いてタスクを取り消すと、挑む人には理由つきの取り消しだけが知らされる")
+    func cancellationReasonIsToldWithTheCancellation() throws {
+        let (before, taskID) = try PartnershipState().activeVisionWithTask(in: .reported)
+        let after = try before.cancellingTask(taskID, feedback: "今回は見送る", by: .manager)
+        let noteID = try #require(after.notes.last?.id)
+
+        let actions = after.partnerActions(since: before, for: .player)
+
+        #expect(actions == [.taskCancelled(taskID, feedback: noteID)])
     }
 
     @Test("見届ける人が承認待ちで取り消したタスクを戻しても、見届ける人には何も知らされない")
     func restoredReportTellsTheManagerNothing() throws {
         let (reported, taskID) = try PartnershipState().activeVisionWithTask(in: .reported)
-        let before = try reported.cancellingTask(taskID, by: .manager)
+        let before = try reported.cancellingTask(taskID, feedback: "今回は見送る", by: .manager)
         let after = try before.restoringTask(taskID, by: .manager)
 
         let actions = after.partnerActions(since: before, for: .manager)

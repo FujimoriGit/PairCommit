@@ -19,6 +19,7 @@ public struct Note: Identifiable, Sendable, Equatable {
     public enum Judgment: String, Sendable, Codable {
         case approved
         case returned
+        case cancelled
     }
 
     /// 見届ける人が、いま効いている判断に添えた言葉。
@@ -30,7 +31,7 @@ public struct Note: Identifiable, Sendable, Equatable {
     /// 書いた順に並べた書き込みの1件。
     public struct Entry: Identifiable, Sendable {
         public let note: Note
-        /// 見届ける人が承認・差し戻しに添えた言葉なら、どちらの判断に添えたか。
+        /// 見届ける人が承認・差し戻し・取り消しに添えた言葉なら、どの判断に添えたか。
         public let judgment: Judgment?
 
         public var id: UUID {
@@ -83,7 +84,10 @@ extension Note: Codable {
         let kind: Kind = switch try container.decode(KindName.self, forKey: .kind) {
         case .report: .report
         case .reminder: .reminder
-        case .feedback: .feedback(try container.decodeIfPresent(Judgment.self, forKey: .judgment))
+        case .feedback:
+            try container.decodeIfPresent(Bool.self, forKey: .cancels) == true
+                ? .feedback(.cancelled)
+                : .feedback(try container.decodeIfPresent(Judgment.self, forKey: .judgment))
         }
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
@@ -107,7 +111,10 @@ extension Note: Codable {
             try container.encode(KindName.reminder, forKey: .kind)
         case .feedback(let judgment):
             try container.encode(KindName.feedback, forKey: .kind)
-            try container.encodeIfPresent(judgment, forKey: .judgment)
+            switch judgment {
+            case .cancelled: try container.encode(true, forKey: .cancels)
+            case .approved, .returned, nil: try container.encodeIfPresent(judgment, forKey: .judgment)
+            }
         }
         try container.encode(author, forKey: .author)
         try container.encode(number, forKey: .number)
@@ -124,6 +131,7 @@ private extension Note {
         case subject
         case kind
         case judgment
+        case cancels
         case author
         case number
         case body

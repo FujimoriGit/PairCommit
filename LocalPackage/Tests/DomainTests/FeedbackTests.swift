@@ -22,6 +22,29 @@ struct FeedbackTests {
         #expect(feedback.judgment == .returned && feedback.body == "写真も付けてほしい")
     }
 
+    @Test("見届ける人が理由を書いてタスクを取り消すと、その理由がタスクの取り消しの理由になる")
+    func reasonForCancellingBecomesTheTasksCancellationReason() throws {
+        let (proposed, taskID) = try PartnershipState().activeVisionWithTask(in: .proposed)
+
+        let cancelled = try proposed.cancellingTask(taskID, feedback: "今のビジョンとは関係が薄い", by: .manager)
+
+        let feedback = try #require(cancelled.feedback(on: .task(taskID)))
+        #expect(feedback.judgment == .cancelled && feedback.body == "今のビジョンとは関係が薄い")
+    }
+
+    @Test("理由を書いて取り消したタスクを戻して採用したあと、見届ける人が理由を書かずに取り消すと、タスクに取り消しの理由は付かない")
+    func earlierCancellationReasonDoesNotCarryOverToALaterCancellation() throws {
+        let (proposed, taskID) = try PartnershipState().activeVisionWithTask(in: .proposed)
+        let todo = try proposed
+            .cancellingTask(taskID, feedback: "今のビジョンとは関係が薄い", by: .manager, now: Date(timeIntervalSince1970: 1))
+            .restoringTask(taskID, by: .manager, now: Date(timeIntervalSince1970: 2))
+            .adoptingTask(taskID, by: .manager, now: Date(timeIntervalSince1970: 3))
+
+        let cancelled = try todo.cancellingTask(taskID, by: .manager, now: Date(timeIntervalSince1970: 4))
+
+        #expect(cancelled.feedback(on: .task(taskID)) == nil)
+    }
+
     @Test("挑む人が完了を報告し直しても、見届ける人が次に判断するまで差し戻しの理由は残る")
     func returnReasonRemainsUntilTheNextJudgment() throws {
         let (todo, taskID) = try PartnershipState().activeVisionWithTask()
@@ -215,5 +238,42 @@ struct FeedbackTests {
 
         let object = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
         #expect(object["kind"] as? String == "feedback")
+    }
+
+    @Test("取り消しの理由は、保存して読み直しても取り消しの理由のまま")
+    func cancellationReasonSurvivesSaving() throws {
+        let note = Note.cancellationReason()
+
+        let read = try JSONDecoder().decode(Note.self, from: JSONEncoder().encode(note))
+
+        #expect(read.kind == .feedback(.cancelled))
+    }
+
+    @Test("前の版のアプリは、取り消しの理由を、どちらの判断か分からないフィードバックとして読む")
+    func earlierVersionsReadCancellationReasonAsFeedbackWithoutJudgment() throws {
+        var saved = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(Note.cancellationReason())) as? [String: Any]
+        )
+        saved["cancels"] = nil
+
+        let read = try JSONDecoder().decode(Note.self, from: JSONSerialization.data(withJSONObject: saved))
+
+        #expect(read.kind == .feedback(nil))
+    }
+}
+
+// MARK: - Private
+
+private extension Note {
+    static func cancellationReason() -> Self {
+        .init(
+            id: UUID(),
+            subject: .task(UUID()),
+            kind: .feedback(.cancelled),
+            author: .manager,
+            number: 1,
+            body: "今回は見送る",
+            writtenAt: Date()
+        )
     }
 }

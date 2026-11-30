@@ -60,7 +60,7 @@ private extension PartnerActionNotifications {
         case .taskReported(let id): "\(prefix)task-reported.\(id)"
         case .taskApproved(let id, _): "\(prefix)task-approved.\(id)"
         case .taskReturned(let id, _): "\(prefix)task-returned.\(id)"
-        case .taskCancelled(let id): "\(prefix)task-cancelled.\(id)"
+        case .taskCancelled(let id, _): "\(prefix)task-cancelled.\(id)"
         case .reactionChanged(let id, _): "\(prefix)reaction.\(id)"
         case .progressChanged(let id, _): "\(prefix)progress.\(id)"
         case .noteWritten(let id, _, _): "\(prefix)note.\(id)"

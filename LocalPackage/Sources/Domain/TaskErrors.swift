@@ -43,6 +43,7 @@ public enum TaskCancellationError: Error, Equatable {
     case notManager
     case taskNotFound
     case alreadyClosed
+    case blankFeedback
 }
 
 public enum TaskRestorationError: Error, Equatable {

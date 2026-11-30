@@ -67,37 +67,42 @@ public struct PartnershipState: Sendable, Codable, Equatable {
         notes.filter { $0.subject == subject }
     }
 
-    /// 2人のやりとりとして並べる書き込み。どちらの判断に添えたかが分かるフィードバックは含まない。
+    /// 2人のやりとりとして並べる書き込み。どの判断に添えたかが分かるフィードバックは含まない。
     public func exchange(on subject: Note.Subject) -> [Note] {
         notes(on: subject).filter { feedbackJudgment(of: $0) == nil }
     }
 
-    /// 承認・差し戻しに添えた言葉も含めて、書いた順に並べた書き込み。
+    /// 承認・差し戻し・取り消しに添えた言葉も含めて、書いた順に並べた書き込み。
     public func history(on subject: Note.Subject) -> [Note.Entry] {
         notes(on: subject).map { note in
             .init(note: note, judgment: feedbackJudgment(of: note))
         }
     }
 
-    /// 見届ける人が、いま効いている承認・差し戻しに添えた言葉。
+    /// 見届ける人が、いま効いている承認・差し戻し・取り消しに添えた言葉。
     /// 差し戻しの理由は、相手が出し直したあとも、次に判断するまで残る。
     public func feedback(on subject: Note.Subject) -> Note.Feedback? {
-        let judgment: Note.Judgment? = switch subject {
+        // 差し戻しの理由は出し直すたびに必須なので、最後のものがいつも今の判断のもの。取り消しは理由なしでもできるので、取り消した時点より前の理由は今回のものではない。
+        let current: (judgment: Note.Judgment, since: Date)? = switch subject {
         case .vision(let id):
             switch vision(id)?.status {
-            case .draft, .proposed: .returned
+            case .draft, .proposed: (.returned, .distantPast)
             case .active, .achieved, .abandoned, nil: nil
             }
         case .task(let id):
-            switch task(id)?.status {
-            case .todo, .reported: .returned
-            case .approved: .approved
-            case .proposed, .cancelled, nil: nil
+            task(id).flatMap { task in
+                switch task.status {
+                case .todo, .reported: (.returned, .distantPast)
+                case .approved: (.approved, .distantPast)
+                case .cancelled: (.cancelled, task.statusChangedAt)
+                case .proposed: nil
+                }
             }
         }
-        guard let judgment,
-              let note = notes(on: subject).last(where: { feedbackJudgment(of: $0) == judgment }) else { return nil }
-        return .init(judgment: judgment, body: note.body)
+        guard let current,
+              let note = notes(on: subject).last(where: { feedbackJudgment(of: $0) == current.judgment }),
+              note.writtenAt >= current.since else { return nil }
+        return .init(judgment: current.judgment, body: note.body)
     }
 }
 
@@ -314,11 +319,23 @@ extension PartnershipState {
             .appendingNote(feedback, kind: .feedback(.returned), on: .task(id), by: role, id: noteID, now: now)
     }
 
-    public func cancellingTask(_ id: TaskItem.ID, by role: Role, now: Date = Date()) throws(TaskCancellationError) -> Self {
+    /// 取り消すときに理由が要るタスクでは、`feedback` を空白だけにはできない。ほかのタスクでは、空白だけなら理由は残さない。
+    public func cancellingTask(
+        _ id: TaskItem.ID,
+        feedback: String? = nil,
+        by role: Role,
+        noteID: UUID = UUID(),
+        now: Date = Date()
+    ) throws(TaskCancellationError) -> Self {
         guard role == .manager else { throw .notManager }
         guard let task = self.task(id) else { throw .taskNotFound }
         guard task.status.isOpen else { throw .alreadyClosed }
-        return replacing(task.with(status: .cancelled, at: now))
+        let cancelled = replacing(task.with(status: .cancelled, at: now))
+        guard let feedback = nonBlank(feedback) else {
+            guard !task.status.requiresCancellationReason else { throw .blankFeedback }
+            return cancelled
+        }
+        return cancelled.appendingNote(feedback, kind: .feedback(.cancelled), on: .task(id), by: role, id: noteID, now: now)
     }
 
     /// 取り消したタスクを、取り消す前の状態に戻す。戻せるのは、ビジョンが進行中の間だけ。
@@ -569,7 +586,7 @@ private extension PartnershipState {
         case (.reported, .todo): return .taskReturned(task.id, feedback: feedback)
         case (_, .reported): return .taskReported(task.id)
         case (_, .approved): return .taskApproved(task.id, feedback: feedback)
-        case (_, .cancelled): return task.visionID == activeVision?.id ? .taskCancelled(task.id) : nil
+        case (_, .cancelled): return task.visionID == activeVision?.id ? .taskCancelled(task.id, feedback: feedback) : nil
         case (_, .proposed), (_, .todo): return nil
         }
     }

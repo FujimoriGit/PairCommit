@@ -19,7 +19,7 @@ public enum PartnerAction: Hashable, Sendable {
     case taskReported(TaskItem.ID)
     case taskApproved(TaskItem.ID, feedback: Note.ID?)
     case taskReturned(TaskItem.ID, feedback: Note.ID?)
-    case taskCancelled(TaskItem.ID)
+    case taskCancelled(TaskItem.ID, feedback: Note.ID?)
     case reactionChanged(TaskItem.ID, Reaction)
     case progressChanged(TaskItem.ID, Int)
     case noteWritten(Note.ID, on: Note.Subject, author: Role)
@@ -41,7 +41,7 @@ public enum PartnerAction: Hashable, Sendable {
         case .visionProposed(let id), .visionApproved(let id), .visionReturned(let id, _), .visionClosed(let id, _):
             .vision(id)
         case .taskAdded(let id), .taskProposed(let id), .taskAdopted(let id), .taskReported(let id),
-             .taskApproved(let id, _), .taskReturned(let id, _), .taskCancelled(let id),
+             .taskApproved(let id, _), .taskReturned(let id, _), .taskCancelled(let id, _),
              .reactionChanged(let id, _), .progressChanged(let id, _):
             .task(id)
         case .noteWritten(_, let subject, _):
@@ -53,7 +53,9 @@ public enum PartnerAction: Hashable, Sendable {
 extension PartnerAction {
     var feedback: Note.ID? {
         switch self {
-        case .visionReturned(_, let feedback), .taskApproved(_, let feedback), .taskReturned(_, let feedback): feedback
+        case .visionReturned(_, let feedback), .taskApproved(_, let feedback), .taskReturned(_, let feedback),
+             .taskCancelled(_, let feedback):
+            feedback
         default: nil
         }
     }
