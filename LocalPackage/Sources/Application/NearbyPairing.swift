@@ -13,34 +13,20 @@ import Observation
 @MainActor
 @Observable
 public final class NearbyPairing {
-    public enum Phase: Equatable, Sendable {
-        case idle
-        case searching
-        case connected
-        case sharing
-        case handedOver
-        case done
-        case failed(Failure)
-    }
+    public typealias Phase = NearbyHandshake.Phase
+    public typealias Failure = NearbyHandshake.Failure
 
-    public enum Failure: Error, Equatable, Sendable {
-        case sameRole(Role)
-        case partnerFailed
-        case external(PairingFailure)
-    }
-
-    public private(set) var phase: Phase = .idle
     public private(set) var outcome: (any PairedShare)?
 
     private let sharing: any PartnershipSharing
     private let failures: any FailureRecording
     private let makeChannel: @MainActor () -> any NearbyChannel
     private let partnerJoinCheckInterval: Duration
+    private var handshake: NearbyHandshake?
     private var channel: (any NearbyChannel)?
     private var eventTask: Task<Void, Never>?
     private var shareTask: Task<Void, Never>?
     private var preparing: Task<Result<(url: URL, share: any PairedShare), PairingFailure>, Never>?
-    private var role: Role?
 
     /// - Parameter partnerJoinCheckInterval: 招待の URL を渡したあとに近くの通信が切れたとき、相手が参加したかを確かめ直す間隔。
     public init(
@@ -55,37 +41,25 @@ public final class NearbyPairing {
         self.partnerJoinCheckInterval = partnerJoinCheckInterval
     }
 
+    public var phase: Phase {
+        handshake?.phase ?? .idle
+    }
+
     public func start(as role: Role) {
-        guard phase == .idle else { return }
-        self.role = role
-        phase = .searching
-        if role == .manager {
-            prepareShare(ownerRole: role)
-        }
-        openChannel()
+        guard handshake == nil else { return }
+        advance(to: .init(role: role))
     }
 
     public func reset() {
         tearDown()
         outcome = nil
-        phase = .idle
+        handshake = nil
     }
 }
 
 // MARK: - Private
 
 private extension NearbyPairing {
-    static let ackMessage = "paircommit://ack"
-    static let failureMessage = "paircommit://failed"
-    static let rolePrefix = "paircommit://role/"
-    static let handOverPrefix = "paircommit://hand-over/"
-    static let partnerJoinChecks = 5
-
-    static func role(from message: String) -> Role? {
-        guard message.hasPrefix(rolePrefix) else { return nil }
-        return Role(rawValue: String(message.dropFirst(rolePrefix.count)))
-    }
-
     static func initialState(ownerRole: Role) throws(PairingFailure) -> PartnershipState {
         do throws(PairingEstablishmentError) {
             return try PartnershipState().establishingPairing(ownerRole: ownerRole)
@@ -94,67 +68,62 @@ private extension NearbyPairing {
         }
     }
 
-    func handle(_ event: NearbyEvent) {
-        switch event {
-        case .connected:
-            handleConnected()
-        case .received(let text):
-            handleReceived(text)
-        case .disconnected:
-            switch phase {
-            case .connected, .handedOver:
-                failing(.external(.disconnected))
-                tearDown()
-            case .sharing:
-                failures.record(Failure.external(.disconnected), during: "nearby handle(_:) sharing")
-                // 共有を作っている途中と参加している途中は、その結果で決まる。
-                guard let share = outcome, share.isOwner else { return }
-                confirmPartnerJoined(share)
-            case .done, .failed:
-                // 完了後や、失敗を知らせたあとの切断は正常。
-                tearDown()
-            case .searching:
-                // 見つけた相手とつなぐのに失敗している。開き直さないと、同じ相手を二度目は見つけない。
-                closeChannel()
-                openChannel()
-            case .idle:
-                break
-            }
-        case .failed:
-            failing(.external(.nearbyUnavailable))
-            tearDown()
-        case .notPermitted:
-            switch phase {
-            case .idle, .searching, .connected, .sharing, .handedOver:
-                fail(with: .nearbyNotPermitted)
-            case .done, .failed:
-                break
-            }
-        }
-    }
-
-    func handleConnected() {
-        guard let role else { return }
-        if phase == .searching {
-            phase = .connected
+    static func partnerJoinCheck(on share: any PairedShare, after wait: Duration?) async -> NearbyHandshake.Input {
+        if let wait {
+            try? await Task.sleep(for: wait)
         }
         do throws(PairingFailure) {
-            try channel?.send(Self.rolePrefix + role.rawValue)
+            return .partnerJoinChecked(.success(try await share.hasPartnerJoined()))
         } catch {
-            fail(with: error)
+            return .partnerJoinChecked(.failure(error))
         }
     }
 
-    func handlePartnerRole(_ partnerRole: Role) {
-        // 接続の知らせと受信のどちらが先に届くかは、文書で約束されていない。
-        guard let role, phase == .searching || phase == .connected else { return }
-        phase = .connected
-        // 止めるときは、相手も同じ判定で止まるので知らせない。すぐ切ると、こちらの送信が届く前にセッションが落ちることがある。
-        if role == partnerRole {
-            failing(.sameRole(role))
-        } else if role == .manager {
-            makeShare(ownerRole: role, handsOverOnRefusal: true)
+    func receive(_ input: NearbyHandshake.Input, carrying share: (any PairedShare)? = nil) {
+        guard let handshake else { return }
+        advance(to: handshake.receiving(input), carrying: share)
+    }
+
+    func advance(to next: NearbyHandshake, carrying share: (any PairedShare)? = nil) {
+        let previous = phase
+        handshake = next
+        // 行えなかったことは、並んだことをすべて行ってから知らせる。途中で知らせると、残りを次の段階のあとに行ってしまう。
+        let unperformed = next.effects.compactMap { perform($0, carrying: share, after: previous) }
+        for input in unperformed {
+            receive(input)
         }
+    }
+
+    // 行えなかったときは、手順に知らせることを返す。
+    func perform(_ effect: NearbyHandshake.Effect, carrying share: (any PairedShare)?, after phase: Phase) -> NearbyHandshake.Input? {
+        switch effect {
+        case .openChannel:
+            openChannel()
+        case .reopenChannel:
+            closeChannel()
+            openChannel()
+        case .send(let message):
+            return send(message)
+        case .prepareShare(let ownerRole):
+            prepareShare(ownerRole: ownerRole)
+        case .awaitShare:
+            return awaitShare()
+        case .acceptShare(let url):
+            acceptShare(from: url)
+        case .keepShare:
+            outcome = share
+        case .dropShare:
+            outcome = nil
+        case .checkPartnerJoined:
+            return checkPartnerJoined(after: nil)
+        case .checkPartnerJoinedAgain:
+            return checkPartnerJoined(after: partnerJoinCheckInterval)
+        case .record(let failure):
+            failures.record(failure, during: "nearby \(phase)")
+        case .tearDown:
+            tearDown()
+        }
+        return nil
     }
 
     func openChannel() {
@@ -163,161 +132,68 @@ private extension NearbyPairing {
         let events = channel.events
         eventTask = Task { [weak self] in
             for await event in events {
-                self?.handle(event)
+                self?.receive(.init(event))
             }
         }
         channel.start()
     }
 
-    @discardableResult
-    func prepareShare(ownerRole: Role) -> Task<Result<(url: URL, share: any PairedShare), PairingFailure>, Never> {
+    func send(_ message: NearbyMessage) -> NearbyHandshake.Input? {
+        do throws(PairingFailure) {
+            try channel?.send(message.text)
+            return nil
+        } catch {
+            return .notSent(message, error)
+        }
+    }
+
+    func prepareShare(ownerRole: Role) {
         let sharing = sharing
-        let task = Task { () -> Result<(url: URL, share: any PairedShare), PairingFailure> in
+        preparing = Task { () -> Result<(url: URL, share: any PairedShare), PairingFailure> in
             do throws(PairingFailure) {
                 return .success(try await sharing.makeShare(initialState: Self.initialState(ownerRole: ownerRole)))
             } catch {
                 return .failure(error)
             }
         }
-        preparing = task
-        return task
     }
 
-    func makeShare(ownerRole: Role, handsOverOnRefusal: Bool) {
-        phase = .sharing
+    // 待っているあいだに、切断や取り消しで終わっていたり、選び直されていたりすることがある。
+    func awaitShare() -> NearbyHandshake.Input? {
+        guard let preparing else { return .made(.failure(.unexpected)) }
         let channel = channel
-        let preparedEarly = preparing
-        let preparing = preparedEarly ?? prepareShare(ownerRole: ownerRole)
         shareTask = Task {
-            do throws(PairingFailure) {
-                var prepared = await preparing.value
-                if preparedEarly != nil, case .failure(let failure) = prepared, failure != .storageFull {
-                    guard isSharing(on: channel) else { return }
-                    failures.record(failure, during: "nearby makeShare(ownerRole:handsOverOnRefusal:) prepared early")
-                    // 探し始めたときには通らなかった通信が、いまは通ることがある。
-                    prepared = await prepareShare(ownerRole: ownerRole).value
-                }
-                let made = try prepared.get()
-                // 待っているあいだに、切断や取り消しで終わっていたり、選び直されていたりすることがある。
-                guard isSharing(on: channel) else { return }
-                outcome = made.share
-                try channel?.send(made.url.absoluteString)
-                // 完了にするのは ACK を受け取った時点。
-            } catch .storageFull where handsOverOnRefusal {
-                guard isSharing(on: channel) else { return }
-                // ファミリー共有の iCloud+ に空きがあっても、自分の使用量が無料の 5GB を超えていると断られる（FB16214848）。
-                handOver(ownerRole)
-            } catch {
-                guard isSharing(on: channel) else { return }
-                fail(with: error)
-            }
+            let prepared = await preparing.value
+            guard self.channel === channel else { return }
+            receive(.made(prepared.map(\.url)), carrying: try? prepared.get().share)
         }
-    }
-
-    func isSharing(on channel: (any NearbyChannel)?) -> Bool {
-        self.channel === channel && phase == .sharing
-    }
-
-    func confirmPartnerJoined(_ share: any PairedShare) {
-        let channel = channel
-        Task {
-            var failure = PairingFailure.disconnected
-            for check in 1...Self.partnerJoinChecks {
-                do throws(PairingFailure) {
-                    let joined = try await share.hasPartnerJoined()
-                    guard isSharing(on: channel) else { return }
-                    if joined {
-                        phase = .done
-                        tearDown()
-                        return
-                    }
-                    failure = .disconnected
-                } catch {
-                    guard isSharing(on: channel) else { return }
-                    failure = error
-                }
-                if check < Self.partnerJoinChecks {
-                    try? await Task.sleep(for: partnerJoinCheckInterval)
-                }
-            }
-            guard isSharing(on: channel) else { return }
-            outcome = nil
-            failing(.external(failure))
-            tearDown()
-        }
-    }
-
-    func handOver(_ role: Role) {
-        do throws(PairingFailure) {
-            try channel?.send(Self.handOverPrefix + role.rawValue)
-            phase = .handedOver
-        } catch {
-            fail(with: error)
-        }
+        return nil
     }
 
     func acceptShare(from url: URL) {
-        phase = .sharing
         let channel = channel
+        let sharing = sharing
         shareTask = Task {
+            let accepted: Result<any PairedShare, PairingFailure>
             do throws(PairingFailure) {
-                let share = try await sharing.acceptShare(from: url)
-                guard isSharing(on: channel) else { return }
-                outcome = share
-                phase = .done
-                // すぐ切断すると ACK が届く前にセッションが落ちることがある。
-                do throws(PairingFailure) {
-                    try channel?.send(Self.ackMessage)
-                } catch {
-                    tearDown()
-                }
+                accepted = .success(try await sharing.acceptShare(from: url))
             } catch {
-                guard isSharing(on: channel) else { return }
-                fail(with: error)
+                accepted = .failure(error)
             }
+            guard self.channel === channel else { return }
+            receive(.accepted(accepted.map { _ in }), carrying: try? accepted.get())
         }
     }
 
-    func handleReceived(_ text: String) {
-        if let partnerRole = Self.role(from: text) {
-            handlePartnerRole(partnerRole)
-            return
+    func checkPartnerJoined(after wait: Duration?) -> NearbyHandshake.Input? {
+        guard let share = outcome else { return .partnerJoinChecked(.failure(.unexpected)) }
+        let channel = channel
+        Task {
+            let checked = await Self.partnerJoinCheck(on: share, after: wait)
+            guard self.channel === channel else { return }
+            receive(checked)
         }
-        switch text {
-        case Self.failureMessage:
-            guard phase == .connected || phase == .sharing || phase == .handedOver else { return }
-            outcome = nil
-            failing(phase == .handedOver ? .external(.storageFull) : .partnerFailed)
-            tearDown()
-        case Self.ackMessage:
-            guard phase == .sharing, outcome?.isOwner == true else { return }
-            phase = .done
-            tearDown()
-        case _ where text.hasPrefix(Self.handOverPrefix):
-            guard phase == .connected,
-                  let partnerRole = Role(rawValue: String(text.dropFirst(Self.handOverPrefix.count))) else { return }
-            makeShare(ownerRole: partnerRole.counterpart, handsOverOnRefusal: false)
-        default:
-            guard phase == .connected || phase == .handedOver, let url = URL(string: text) else { return }
-            acceptShare(from: url)
-        }
-    }
-
-    func fail(with failure: PairingFailure, operation: String = #function) {
-        outcome = nil
-        failing(.external(failure), operation: operation)
-        // 知らせないと、相手には接続が切れたとしか見えない。すぐ切ると届く前にセッションが落ちるので、
-        // 切るのは相手が受け取って切断したとき。
-        do throws(PairingFailure) {
-            try channel?.send(Self.failureMessage)
-        } catch {
-            tearDown()
-        }
-    }
-
-    func failing(_ failure: Failure, operation: String = #function) {
-        failures.record(failure, during: "nearby \(operation)")
-        phase = .failed(failure)
+        return nil
     }
 
     func tearDown() {

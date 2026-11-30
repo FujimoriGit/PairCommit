@@ -22,8 +22,8 @@ struct UnseenUpdatesTests {
             role: .manager,
             synchronizer: synchronizer,
             state: before,
-            failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: before)
+            failures: IgnoredFailures(),
+            announcement: .recording(into: notifications)
         )
 
         try await store.refresh()
@@ -41,8 +41,8 @@ struct UnseenUpdatesTests {
             role: .manager,
             synchronizer: synchronizer,
             state: before,
-            failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: before)
+            failures: IgnoredFailures(),
+            announcement: .recording(into: notifications)
         )
         try await store.refresh()
 

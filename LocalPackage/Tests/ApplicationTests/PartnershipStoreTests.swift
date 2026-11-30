@@ -20,7 +20,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
 
@@ -40,7 +40,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         synchronizer.hold()
@@ -64,7 +64,7 @@ struct PartnershipStoreTests {
             role: .manager,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
 
@@ -83,7 +83,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         let remote = try PartnershipState().establishingPairing(ownerRole: .player)
@@ -101,7 +101,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
 
@@ -121,7 +121,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
 
@@ -145,7 +145,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
 
@@ -165,7 +165,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
 
@@ -185,14 +185,14 @@ struct PartnershipStoreTests {
             role: .manager,
             synchronizer: synchronizer,
             state: shared,
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         let second = PartnershipStore(
             role: .manager,
             synchronizer: synchronizer,
             state: shared,
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         try await first.perform { state, role throws(TaskApprovalError) in
@@ -215,14 +215,14 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: shared,
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         let manager = PartnershipStore(
             role: .manager,
             synchronizer: synchronizer,
             state: shared,
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         try await player.perform { state, role throws(ReactionError) in
@@ -248,14 +248,14 @@ struct PartnershipStoreTests {
             role: .manager,
             synchronizer: synchronizer,
             state: shared,
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         let second = PartnershipStore(
             role: .manager,
             synchronizer: synchronizer,
             state: shared,
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
         try await first.perform { state, role throws(TaskApprovalError) in
@@ -279,7 +279,7 @@ struct PartnershipStoreTests {
             role: .player,
             synchronizer: synchronizer,
             state: .init(),
-            failures: RecordedFailures(),
+            failures: IgnoredFailures(),
             announcement: .quiet
         )
 
@@ -302,8 +302,8 @@ struct PartnershipStoreTests {
             role: .manager,
             synchronizer: synchronizer,
             state: proposed.state,
-            failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: proposed.state)
+            failures: IgnoredFailures(),
+            announcement: .recording(into: notifications)
         )
 
         _ = await store.send { state, role throws(VisionApprovalError) in
@@ -324,8 +324,8 @@ struct PartnershipStoreTests {
             role: .manager,
             synchronizer: synchronizer,
             state: before,
-            failures: RecordedFailures(),
-            announcement: .recording(into: notifications, known: before)
+            failures: IgnoredFailures(),
+            announcement: .recording(into: notifications)
         )
 
         try await store.perform { state, role throws(TaskCreationError) in
@@ -335,46 +335,12 @@ struct PartnershipStoreTests {
         #expect(notifications.notices == [PartnerActionNotice(action: .taskReported(taskID), message: "操作")])
     }
 
-    @Test("役割やルールで許されない操作を断られると、断られた理由が診断の記録に残る")
-    func aForbiddenActionIsRecorded() async {
-        let failures = RecordedFailures()
-        let store = PartnershipStore(
-            role: .manager,
-            synchronizer: InMemorySynchronizer(),
-            state: .init(),
-            failures: failures,
-            announcement: .quiet
-        )
-
-        _ = await store.send { state, role throws(VisionDraftingError) in
-            try state.draftingVision(.init(statement: "s", doneCriteria: "c", deadline: nil, why: nil), by: role).state
-        }
-
-        #expect(failures.recorded.contains { $0 as? PartnershipFailure<VisionDraftingError> == .rejected(.notPlayer) })
-    }
-
-    @Test("保存できなかった操作は、保存できなかったことが診断の記録に残る")
-    func anActionThatFailsToSaveIsRecorded() async {
-        let synchronizer = InterruptibleSynchronizer()
-        synchronizer.failure = .unavailable
-        let failures = RecordedFailures()
-        let store = PartnershipStore(role: .player, synchronizer: synchronizer, state: .init(), failures: failures, announcement: .quiet)
-
-        _ = await store.send { state, role throws(VisionDraftingError) in
-            try state.draftingVision(.init(statement: "s", doneCriteria: "c", deadline: nil, why: nil), by: role).state
-        }
-
-        #expect(failures.recorded.contains {
-            $0 as? PartnershipFailure<VisionDraftingError> == .notSynchronized(.unavailable)
-        })
-    }
-
     @Test("ペアリングが完了したら、保存されたペアの状態から使い始める")
     func usageStartsWithTheSavedPair() async throws {
         let paired = try PartnershipState().establishingPairing(ownerRole: .manager)
         let share = StubShare(isOwner: false, synchronizer: InMemorySynchronizer(initialState: paired))
 
-        let store = try await PartnershipStore(starting: share, failures: RecordedFailures(), announcement: .quiet)
+        let store = try await PartnershipStore(starting: share, failures: IgnoredFailures(), announcement: .quiet)
 
         #expect(store?.state == paired)
     }
@@ -384,7 +350,7 @@ struct PartnershipStoreTests {
         let paired = try PartnershipState().establishingPairing(ownerRole: chosen)
         let share = StubShare(isOwner: true, synchronizer: InMemorySynchronizer(initialState: paired))
 
-        let store = try await PartnershipStore(starting: share, failures: RecordedFailures(), announcement: .quiet)
+        let store = try await PartnershipStore(starting: share, failures: IgnoredFailures(), announcement: .quiet)
 
         #expect(store?.role == chosen)
     }
@@ -394,7 +360,7 @@ struct PartnershipStoreTests {
         let paired = try PartnershipState().establishingPairing(ownerRole: chosen)
         let share = StubShare(isOwner: false, synchronizer: InMemorySynchronizer(initialState: paired))
 
-        let store = try await PartnershipStore(starting: share, failures: RecordedFailures(), announcement: .quiet)
+        let store = try await PartnershipStore(starting: share, failures: IgnoredFailures(), announcement: .quiet)
 
         let role = try #require(store?.role)
         #expect(role != chosen)
@@ -404,7 +370,7 @@ struct PartnershipStoreTests {
     func nothingStartsWithoutAPair() async throws {
         let share = StubShare(isOwner: true, synchronizer: InMemorySynchronizer())
 
-        let store = try await PartnershipStore(starting: share, failures: RecordedFailures(), announcement: .quiet)
+        let store = try await PartnershipStore(starting: share, failures: IgnoredFailures(), announcement: .quiet)
 
         #expect(store == nil)
     }

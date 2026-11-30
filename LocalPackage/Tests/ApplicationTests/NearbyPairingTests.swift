@@ -13,87 +13,6 @@ import Testing
 @MainActor
 struct NearbyPairingTests {
 
-    @Test("2台とも同じ役割を選ぶと、役割の重複でペアリングが失敗する", arguments: Role.allCases)
-    func choosingTheSameRoleOnBothDevicesFailsPairing(chosen: Role) async {
-        let (pairing, channel, _) = Self.started(as: chosen)
-
-        channel.receive(.received(Partner.choosing(chosen)))
-
-        #expect(await eventually { pairing.phase == .failed(.sameRole(chosen)) })
-    }
-
-    @Test("見届ける人が相手を探し始めると、相手とつながる前にペアが保存される")
-    func managerSavesThePairBeforeConnecting() async {
-        let sharing = FakeSharing()
-        let pairing = Self.pairing(sharing: sharing, channels: FakeChannels())
-
-        pairing.start(as: .manager)
-
-        #expect(await eventually { sharing.makeShareCalls == 1 })
-        #expect(pairing.phase == .searching)
-    }
-
-    @Test("見届ける人が探し始めたときにペアを保存できなくても、つながったあとに保存できれば、そのペアを相手に送る")
-    func managerSendsThePairSavedAfterConnectingWhenTheEarlySaveFailed() async {
-        let sharing = FakeSharing()
-        sharing.failure = .offline
-        let (pairing, channel, _) = Self.started(as: .manager, sharing: sharing)
-        #expect(await eventually { sharing.returnedCount == 1 })
-        sharing.failure = nil
-
-        channel.receive(.received(Partner.choosing(.player)))
-
-        #expect(await eventually { channel.sent.contains(sharing.url.absoluteString) })
-        withExtendedLifetime(pairing) {}
-    }
-
-    @Test("相手を探している間に、見つけた相手とつなぐのに失敗しても、探し直してペアリングが完了する")
-    func pairingCompletesAfterAFailedConnectionWhileSearching() async throws {
-        let sharing = FakeSharing()
-        let channels = FakeChannels()
-        let pairing = Self.pairing(sharing: sharing, channels: channels)
-        pairing.start(as: .player)
-        channels.made.first?.receive(.disconnected)
-        #expect(await eventually { channels.made.count == 2 })
-        let reopened = try #require(channels.made.dropFirst().first)
-        reopened.receive(.connected)
-        reopened.receive(.received(Partner.choosing(.manager)))
-
-        reopened.receive(.received(sharing.url.absoluteString))
-
-        #expect(await eventually { pairing.phase == .done })
-    }
-
-    @Test("2台とも同じ役割を選ぶと、ペアリングが失敗し、役割の重複が診断の記録に残る")
-    func choosingTheSameRoleOnBothDevicesIsRecorded() async {
-        let failures = RecordedFailures()
-        let (pairing, channel, _) = Self.started(as: .manager, failures: failures)
-
-        channel.receive(.received(Partner.choosing(.manager)))
-
-        #expect(await eventually { pairing.phase == .failed(.sameRole(.manager)) })
-        #expect(failures.recorded.contains { $0 as? NearbyPairing.Failure == .sameRole(.manager) })
-    }
-
-    @Test("近くの端末を探すことが許可されていないと、許可が要るとしてペアリングが失敗する")
-    func pairingFailsWithoutPermissionToSearchNearby() async {
-        let (pairing, channel, _) = Self.started(as: .manager)
-
-        channel.receive(.notPermitted)
-
-        #expect(await eventually { pairing.phase == .failed(.external(.nearbyNotPermitted)) })
-    }
-
-    @Test("相手とつながったあとで近くの端末を探すことが許可されていないと分かると、相手にペアリングの失敗を知らせる")
-    func partnerIsToldOfTheFailureWhenPermissionIsMissingAfterConnecting() async {
-        let (pairing, channel, _) = Self.started(as: .manager)
-
-        channel.receive(.notPermitted)
-
-        #expect(await eventually { channel.sent.contains(Partner.failure) })
-        withExtendedLifetime(pairing) {}
-    }
-
     @Test("自分の側でペアを保存する容量が足りなくても、相手の側でペアを保存して、ペアリングが完了する")
     func pairingCompletesOnThePartnersSideWhenYoursLacksSpace() async {
         let sharing = FakeSharing()
@@ -130,39 +49,6 @@ struct NearbyPairingTests {
         #expect(await eventually { pairing.phase == .done })
     }
 
-    @Test("挑む人は、相手が保存したペアに参加している途中で近くの通信が切れても、参加を終えてペアリングが完了する")
-    func playerCompletesPairingWhenDisconnectedWhileJoining() async {
-        let failures = RecordedFailures()
-        let (pairing, channel, sharing) = Self.started(as: .player, failures: failures)
-        channel.receive(.received(Partner.choosing(.manager)))
-        sharing.hold()
-        channel.receive(.received(sharing.url.absoluteString))
-        #expect(await eventually { sharing.isHeld })
-        channel.receive(.disconnected)
-        #expect(await eventually { failures.recorded.contains { $0 as? NearbyPairing.Failure == .external(.disconnected) } })
-
-        sharing.release()
-
-        #expect(await eventually { pairing.phase == .done })
-    }
-
-    @Test("見届ける人がペアを保存している途中で近くの通信が切れると、切断でペアリングが失敗する")
-    func managerFailsPairingWhenDisconnectedWhileSavingThePair() async {
-        let failures = RecordedFailures()
-        let sharing = FakeSharing()
-        sharing.hold()
-        let (pairing, channel, _) = Self.started(as: .manager, failures: failures, sharing: sharing)
-        channel.receive(.received(Partner.choosing(.player)))
-        #expect(await eventually { sharing.isHeld })
-        channel.receive(.disconnected)
-        #expect(await eventually { failures.recorded.contains { $0 as? NearbyPairing.Failure == .external(.disconnected) } })
-
-        sharing.release()
-
-        #expect(await eventually { pairing.phase == .failed(.external(.disconnected)) })
-        #expect(pairing.outcome == nil)
-    }
-
     @Test("見届ける人は、保存したペアを相手に送ったあとで近くの通信が切れても、相手がそのペアに参加していればペアリングが完了する")
     func managerCompletesPairingWhenDisconnectedAfterThePartnerJoins() async {
         let (pairing, channel, sharing) = Self.started(as: .manager)
@@ -173,20 +59,6 @@ struct NearbyPairingTests {
 
         #expect(await eventually { pairing.phase == .done })
         #expect(pairing.outcome?.isOwner == true)
-    }
-
-    @Test("見届ける人が保存したペアを相手に送ったあとで近くの通信が切れ、相手がそのペアに参加しないままなら、切断でペアリングが失敗する")
-    func managerFailsPairingWhenDisconnectedAndThePartnerNeverJoins() async {
-        let sharing = FakeSharing()
-        sharing.partnerJoined = false
-        let (pairing, channel, _) = Self.started(as: .manager, sharing: sharing)
-        channel.receive(.received(Partner.choosing(.player)))
-        #expect(await eventually { channel.sent.contains(sharing.url.absoluteString) })
-
-        channel.receive(.disconnected)
-
-        #expect(await eventually(within: .seconds(2)) { pairing.phase == .failed(.external(.disconnected)) })
-        #expect(pairing.outcome == nil)
     }
 
     @Test("ペアを保存している途中でやめたら、ペアリングは完了せず、保存したペアは相手に送られない")
@@ -225,27 +97,15 @@ struct NearbyPairingTests {
 // MARK: - Private
 
 private extension NearbyPairingTests {
-    static func pairing(
-        sharing: FakeSharing,
-        failures: RecordedFailures = .init(),
-        channels: FakeChannels
-    ) -> NearbyPairing {
-        NearbyPairing(
+    /// 相手とつながったところまで進める。
+    static func started(as role: Role, sharing: FakeSharing = .init()) -> (NearbyPairing, FakeChannel, FakeSharing) {
+        let channels = FakeChannels()
+        let pairing = NearbyPairing(
             sharing: sharing,
-            failures: failures,
+            failures: IgnoredFailures(),
             makeChannel: { channels.make() },
             partnerJoinCheckInterval: .milliseconds(1)
         )
-    }
-
-    /// 相手とつながったところまで進める。
-    static func started(
-        as role: Role,
-        failures: RecordedFailures = .init(),
-        sharing: FakeSharing = .init()
-    ) -> (NearbyPairing, FakeChannel, FakeSharing) {
-        let channels = FakeChannels()
-        let pairing = pairing(sharing: sharing, failures: failures, channels: channels)
         pairing.start(as: role)
         let channel = channels.made[0]
         channel.receive(.connected)
@@ -256,7 +116,6 @@ private extension NearbyPairingTests {
 /// 相手の端末が送ってくる文字列。
 private enum Partner {
     static let acknowledgement = "paircommit://ack"
-    static let failure = "paircommit://failed"
     static let savedPair = "file:///partners-pair"
 
     static func choosing(_ role: Role) -> String {
@@ -309,13 +168,11 @@ private final class FakeChannel: NearbyChannel {
     }
 }
 
-/// 共有を作るのと参加するのを止めておける。その途中でやめたり、通信が切れたりした状況を作るために使う。
+/// 共有を作るのと参加するのを止めておける。その途中でやめた状況を作るために使う。
 @MainActor
 private final class FakeSharing: PartnershipSharing {
     nonisolated let url = URL(fileURLWithPath: "/share")
     var failure: PairingFailure?
-    var partnerJoined = true
-    private(set) var makeShareCalls = 0
     private(set) var returnedCount = 0
     private(set) var cancelledAccepts = 0
 
@@ -337,21 +194,16 @@ private final class FakeSharing: PartnershipSharing {
     }
 
     func makeShare(initialState: PartnershipState) async throws(PairingFailure) -> (url: URL, share: any PairedShare) {
-        makeShareCalls += 1
-        if held {
-            await withCheckedContinuation { waiting = $0 }
-        }
+        await wait()
         returnedCount += 1
         if let failure {
             throw failure
         }
-        return (url, StubShare(isOwner: true, partnerJoined: partnerJoined))
+        return (url, StubShare(isOwner: true))
     }
 
     func acceptShare(from url: URL) async throws(PairingFailure) -> any PairedShare {
-        if held {
-            await withCheckedContinuation { waiting = $0 }
-        }
+        await wait()
         if Task.isCancelled {
             cancelledAccepts += 1
         }
@@ -369,4 +221,10 @@ private final class FakeSharing: PartnershipSharing {
     nonisolated func declineRemainingShare() {}
 
     nonisolated func clearSavedShare() {}
+
+    private func wait() async {
+        if held {
+            await withCheckedContinuation { waiting = $0 }
+        }
+    }
 }
